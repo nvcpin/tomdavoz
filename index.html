@@ -33,7 +33,13 @@ window.TDV_CONFIG = {
   RESPONSAVEL: 'Tom da Voz',
   CONTROLADOR: 'Natália Pinheiro',
   EMAIL: 'tomdavozbr@gmail.com',
-  CIDADE: 'Brasília/DF'
+  CIDADE: 'Brasília/DF',
+
+  /* Venda de créditos/assinatura (Asaas). Deixe false até o Asaas aprovar a conta e o passo a passo estar concluído.
+     RAZAO_SOCIAL aparece nos Termos: preencha ANTES de ligar. */
+  PAYMENTS_ENABLED: true,
+  RAZAO_SOCIAL: 'a empresa responsável pelo site',
+  CNPJ: '58.660.797/0001-33'
 };
 </script>
 
@@ -527,6 +533,10 @@ body[data-view=home] .pv-hero,body[data-view=home] .pv-hero.tdv-video-ready{disp
       <span id="credit-text" class="text-sm text-muted-foreground"></span>
     </div>
     <div class="h-1.5 overflow-hidden rounded bg-border"><i id="usage-bar" class="block h-full w-0 bg-mark"></i></div>
+    <div id="buy-row" class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1" hidden>
+      <button type="button" id="b-buy" class="btn btn-p h-9">Comprar créditos</button>
+      <span class="text-xs text-muted-foreground">Créditos comprados não expiram.</span>
+    </div>
   </section>
 
   <div id="statusbox" data-tool class="flex flex-col gap-2">
@@ -982,11 +992,37 @@ body[data-view=home] .pv-hero,body[data-view=home] .pv-hero.tdv-video-ready{disp
   </div>
 </dialog>
 
+<dialog id="dlg-buy" class="card m-auto w-[min(94vw,30rem)] p-6" aria-labelledby="buy-h">
+  <div class="flex flex-col gap-4">
+    <h2 id="buy-h" class="font-display text-3xl">Comprar créditos</h2>
+    <p class="text-sm text-muted-foreground">Os créditos comprados <b>não expiram</b> e são usados depois dos 100 grátis do mês. Pagamento seguro pelo Asaas (Pix ou cartão).</p>
+    <div class="flex flex-col gap-2" id="buy-packs">
+      <button type="button" class="btn btn-o h-auto justify-between px-4 py-3 text-left" data-product="pack200"><span><b>200 créditos</b></span><span>R$ 9,90</span></button>
+      <button type="button" class="btn btn-o h-auto justify-between px-4 py-3 text-left" data-product="pack600"><span><b>600 créditos</b> <span class="text-xs text-muted-foreground">melhor valor</span></span><span>R$ 24,90</span></button>
+      <button type="button" class="btn btn-o h-auto justify-between px-4 py-3 text-left" data-product="pack1500"><span><b>1500 créditos</b></span><span>R$ 49,90</span></button>
+    </div>
+    <div class="flex flex-col gap-2 rounded-lg border border-border p-4">
+      <div class="flex items-baseline justify-between gap-3"><b>Assinatura mensal</b><span>R$ 19,90/mês</span></div>
+      <p class="text-sm text-muted-foreground">500 créditos a cada mês, no cartão de crédito. Cancele quando quiser.</p>
+      <button type="button" class="btn btn-p" id="b-sub" data-product="sub500">Assinar</button>
+      <button type="button" class="btn btn-o" id="b-cancel-sub" hidden>Cancelar assinatura</button>
+    </div>
+    <div id="buy-cpf-row" class="flex flex-col gap-1.5" hidden>
+      <label for="buy-cpf" class="lbl">CPF ou CNPJ (exigido pelo meio de pagamento)</label>
+      <input id="buy-cpf" class="inp" inputmode="numeric" autocomplete="off" placeholder="Só números">
+      <span class="text-xs text-muted-foreground">Enviado apenas ao Asaas para emitir a cobrança. Não fica guardado no Tom da Voz.</span>
+    </div>
+    <p id="buy-msg" role="status" aria-live="polite" class="text-sm"></p>
+    <p class="text-xs text-muted-foreground">Ao comprar você concorda com os <a class="link" href="termos.html" data-legal="termos">Termos de Uso</a>, inclusive o direito de arrependimento de 7 dias.</p>
+    <div class="flex justify-end"><button type="button" id="b-buy-x" class="btn btn-o">Fechar</button></div>
+  </div>
+</dialog>
+
 <dialog id="dlg-limit" class="card m-auto w-[min(92vw,26rem)] p-6" aria-labelledby="limit-h">
   <form method="dialog" class="flex flex-col gap-4">
     <h2 id="limit-h" class="font-display text-3xl">Créditos insuficientes</h2>
     <p id="limit-msg" class="text-sm text-muted-foreground"></p>
-    <div class="flex justify-end"><button class="btn btn-p">Entendi</button></div>
+    <div class="flex flex-wrap justify-end gap-2"><button type="button" id="b-limit-buy" class="btn btn-p" hidden>Comprar créditos</button><button class="btn btn-o">Entendi</button></div>
   </form>
 </dialog>
 
@@ -1582,6 +1618,7 @@ var SB={
   repDel:function(id){ return this.sb.from('repertorio').delete().eq('id',id).then(function(r){ if(r.error) throw r.error; }); }
 };
 var B=(CFG.SUPABASE_URL&&CFG.SUPABASE_KEY)?SB:Demo;
+var PAY=!!CFG.PAYMENTS_ENABLED&&B===SB;   /* venda de créditos só liga com PAYMENTS_ENABLED:true e Supabase real */
 
 /* ============================================================
    ESTADO E MENSAGENS
@@ -1642,10 +1679,12 @@ function renderUser(){
 }
 function renderCredits(){
   var c=S.credits, u=S.user;
+  $('buy-row').hidden=!(PAY&&u);
   if(!u){ $('credit-text').textContent='Entre para usar seus créditos'; $('usage-bar').style.width='0%'; return; }
   if(!c){ $('credit-text').textContent='Carregando...'; return; }
-  $('credit-text').textContent=c.balance+' de '+c.monthly+' créditos · renovam em '+ptDate(c.resets_on);
-  $('usage-bar').style.width=Math.max(0,Math.min(100,c.balance/c.monthly*100))+'%';
+  var buy=c.purchased||0, mb=(c.unlimited||c.monthly_balance==null)?c.balance:c.monthly_balance;
+  $('credit-text').textContent=buy>0?(mb+' de '+c.monthly+' grátis (renovam em '+ptDate(c.resets_on)+') + '+buy+' comprados'):(c.balance+' de '+c.monthly+' créditos · renovam em '+ptDate(c.resets_on));
+  $('usage-bar').style.width=Math.max(0,Math.min(100,mb/c.monthly*100))+'%';
   $('credit-pill').textContent=c.balance+' créditos';
   COSTS.voice=c.voice_cost||COSTS.voice; COSTS.music=c.music_cost||COSTS.music; COSTS.download=c.download_cost||COSTS.download;
   $('p-dl').textContent='Baixar áudio transposto ('+COSTS.download+' créditos)';
@@ -1662,7 +1701,8 @@ function afterAuth(){
 /* ---------- cobrança ---------- */
 function showInsufficient(kind,c){
   c=c||S.credits||{};
-  $('limit-msg').textContent='Você tem '+(c.balance!=null?c.balance:0)+' créditos e '+(kind==='download'?'o download custa ':'esta análise custa ')+COSTS[kind]+'. Os créditos renovam em '+(c.resets_on?ptDate(c.resets_on):'1º do próximo mês')+'.';
+  $('limit-msg').textContent='Você tem '+(c.balance!=null?c.balance:0)+' créditos e '+(kind==='download'?'o download custa ':'esta análise custa ')+COSTS[kind]+'. Os créditos grátis renovam em '+(c.resets_on?ptDate(c.resets_on):'1º do próximo mês')+'.'+(PAY?' Você também pode comprar créditos.':'');
+  $('b-limit-buy').hidden=!PAY;
   if(!$('dlg-limit').open){ $('dlg-limit').showModal(); tdvEvent('tdv_credit_limit'); }
 }
 function guard(kind){
@@ -1681,6 +1721,60 @@ function charge(kind,hk,title,detail){
     return done().catch(done).then(function(f){ if(f&&f.balance!=null){ S.credits=f; renderCredits(); } loadHistory(); return true; },
       function(){ loadHistory(); return true; });
   }).catch(function(){ setStatus('Não consegui confirmar seus créditos, então o resultado não foi exibido e nada foi descontado. Tente de novo.',true); return false; });
+}
+
+/* ---------- compra de créditos (Asaas) ---------- */
+function buyMsg(t,err){ var m=$('buy-msg'); m.textContent=t||''; m.className='text-sm'+(err?' rounded-md bg-mark/15 px-3 py-2 text-mark':' text-muted-foreground'); }
+function buyBusy(b){ document.querySelectorAll('#dlg-buy [data-product]').forEach(function(x){ x.disabled=b; }); }
+function checkoutCall(payload){
+  return B.sb.auth.getSession().then(function(r){
+    var ss=r.data&&r.data.session; if(!ss) throw new Error('login');
+    return fetch(CFG.SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/asaas-checkout',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+ss.access_token,'apikey':CFG.SUPABASE_KEY},body:JSON.stringify(payload)});
+  }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ j.http=r.status; return j; }); });
+}
+function loadBilling(){
+  return B.rpc('my_billing').then(function(b){
+    var sub=!!(b&&b.subscription); $('b-cancel-sub').hidden=!sub; $('b-sub').hidden=sub;
+    if(sub) buyMsg('Você tem uma assinatura mensal ativa.');
+  }).catch(function(){});
+}
+function openBuy(){
+  if(!PAY) return;
+  if(!S.user){ openLogin('Entre para comprar créditos.'); return; }
+  if($('dlg-limit').open) $('dlg-limit').close();
+  buyMsg(''); buyBusy(false); $('b-sub').hidden=false; $('b-cancel-sub').hidden=true; loadBilling();
+  if(!$('dlg-buy').open) $('dlg-buy').showModal(); tdvEvent('tdv_buy_open');
+}
+function startBuy(product){
+  buyBusy(true); buyMsg('Abrindo o pagamento seguro...');
+  var cpf=($('buy-cpf').value||'').replace(/\D/g,'');
+  checkoutCall({product:product,cpfCnpj:cpf||undefined}).then(function(j){
+    if(j.url){ tdvEvent('tdv_checkout_start'); location.href=j.url; return; }
+    buyBusy(false);
+    if(j.error==='need_cpf'){ $('buy-cpf-row').hidden=false; $('buy-cpf').focus(); buyMsg('Para emitir a cobrança, o meio de pagamento exige CPF ou CNPJ. Preencha e toque na opção de novo.',true); }
+    else if(j.error==='invalid_cpf') buyMsg('CPF ou CNPJ inválido. Confira os números.',true);
+    else if(j.error==='already_subscribed') { buyMsg('Você já tem uma assinatura ativa.',true); loadBilling(); }
+    else if(j.error==='too_many') buyMsg('Muitas tentativas seguidas. Aguarde alguns minutos.',true);
+    else if(j.error==='disabled') buyMsg('As compras estão indisponíveis no momento. Tente mais tarde.',true);
+    else buyMsg('Não consegui abrir o pagamento agora. Nada foi cobrado. Tente de novo em instantes.',true);
+  }).catch(function(){ buyBusy(false); buyMsg('Sem conexão ou sessão expirada. Nada foi cobrado. Entre de novo e tente.',true); });
+}
+function cancelSub(){
+  if(!confirm('Cancelar a assinatura? Os créditos que você já recebeu continuam na conta.')) return;
+  buyBusy(true); $('b-cancel-sub').disabled=true;
+  checkoutCall({action:'cancel'}).then(function(j){
+    $('b-cancel-sub').disabled=false; buyBusy(false);
+    if(j.ok){ buyMsg('Assinatura cancelada. Nenhuma nova cobrança será feita.'); loadBilling(); } else buyMsg('Não consegui cancelar agora. Tente de novo ou fale com o contato.',true);
+  }).catch(function(){ $('b-cancel-sub').disabled=false; buyBusy(false); buyMsg('Não consegui cancelar agora.',true); });
+}
+if(PAY){
+  $('b-buy').addEventListener('click',openBuy);
+  $('b-limit-buy').addEventListener('click',openBuy);
+  $('b-buy-x').addEventListener('click',function(){ $('dlg-buy').close(); });
+  $('b-cancel-sub').addEventListener('click',cancelSub);
+  document.querySelectorAll('#dlg-buy [data-product]').forEach(function(b){ b.addEventListener('click',function(){ startBuy(b.dataset.product); }); });
+  /* volta do pagamento: atualiza o saldo (o aviso do Asaas pode levar alguns segundos) */
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden&&S.user){ refreshCredits().catch(function(){}); setTimeout(function(){ if(S.user) refreshCredits().catch(function(){}); },6000); } });
 }
 
 /* ---------- histórico ---------- */
@@ -3129,6 +3223,9 @@ var LEGAL={
  contato:{t:'Contato',h:
  '<p><b>E-mail para dúvidas, suporte e LGPD:</b> {{EMAIL}}</p>'}
 };
+
+var PAY_TERMS='<h3>9. Compra de créditos e assinatura</h3><p>O Tom da Voz oferece, de forma opcional, a compra de créditos adicionais e uma assinatura mensal. O serviço é prestado por <b>{{RAZAO_SOCIAL}}</b>, inscrita no CNPJ sob o nº <b>{{CNPJ}}</b>, com sede em Brasília/DF. Contato: {{EMAIL}}.</p><p><b>Preços e pagamento.</b> Os valores aparecem na tela antes da compra, em reais. O pagamento é processado pelo Asaas, por Pix ou cartão de crédito conforme disponível, e o Tom da Voz não recebe nem guarda os dados do seu cartão. O meio de pagamento pode exigir o seu CPF ou CNPJ.</p><p><b>Créditos comprados.</b> São somados ao seu saldo depois da confirmação do pagamento (em geral em poucos minutos), não expiram enquanto a conta existir, são usados somente depois dos créditos gratuitos do mês e não podem ser transferidos nem convertidos em dinheiro. Se a conta for excluída, os créditos restantes são perdidos.</p><p><b>Assinatura.</b> A assinatura mensal é cobrada no cartão de crédito, todo mês, de forma recorrente, e adiciona 500 créditos a cada cobrança confirmada. Você pode cancelar a qualquer momento no próprio site, em Comprar créditos &gt; Cancelar assinatura. O cancelamento impede novas cobranças e os créditos já adicionados permanecem na conta.</p><p><b>Direito de arrependimento e reembolso.</b> Em até 7 (sete) dias corridos da compra você pode desistir e receber de volta o valor pago, conforme o art. 49 do Código de Defesa do Consumidor; os créditos já utilizados serão descontados do valor devolvido, proporcionalmente. Para pedir, escreva para {{EMAIL}} a partir do e-mail da conta, informando a data da compra. O reembolso é feito pelo mesmo meio de pagamento.</p><p><b>Prevalência.</b> Quando houver compra de créditos ou assinatura, esta cláusula 9 prevalece sobre as cláusulas 3 e 6 no que se refere aos créditos comprados e à cobrança; os 100 créditos gratuitos mensais continuam gratuitos e renovam no dia 1º.</p><p><b>Falhas.</b> Se uma análise falhar, os créditos usados nela são devolvidos. Se o pagamento foi confirmado e os créditos não aparecerem, escreva para o contato acima.</p>';
+if(CFG.PAYMENTS_ENABLED){ LEGAL.termos.h+=PAY_TERMS; }
 
 function openLegal(k){ var d=LEGAL[k]; if(!d) return; $('legal-h').textContent=d.t; $('legal-body').innerHTML=legalVars(d.h); if(!$('dlg-legal').open) $('dlg-legal').showModal(); }
 document.addEventListener('click',function(e){ var a=e.target.closest('[data-legal]'); if(a){ e.preventDefault(); openLegal(a.dataset.legal); } });

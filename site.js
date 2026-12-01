@@ -1,3 +1,10 @@
+/* Venda de créditos: mantenha igual ao PAYMENTS_ENABLED / RAZAO_SOCIAL do index.html. Só mostra o trecho de compras nos Termos. */
+(function(){
+var TDV_PAY={enabled:true,razao:'a empresa responsável pelo site',cnpj:'58.660.797/0001-33'};
+function go(){ var b=document.getElementById('pay-terms'); if(!b||!TDV_PAY.enabled) return; b.hidden=false;
+  b.querySelectorAll('.pay-razao').forEach(function(x){ x.textContent=TDV_PAY.razao; }); b.querySelectorAll('.pay-cnpj').forEach(function(x){ x.textContent=TDV_PAY.cnpj; }); }
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go();
+})();
 (function(){
 var CLIENT='ca-pub-3700786821756111', SLOTS={L:'',R:'',M:''};
 function get(){try{return JSON.parse(localStorage.getItem('tdv_consent'));}catch(e){return null;}}
