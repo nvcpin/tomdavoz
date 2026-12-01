@@ -31,14 +31,14 @@ window.TDV_CONFIG = {
 
   /* Identificação do responsável (aparece em Termos, Privacidade e Contato). Preencha antes de lançar. */
   RESPONSAVEL: 'Tom da Voz',
-  CONTROLADOR: 'Natália Pinheiro',
+  CONTROLADOR: 'PINHEIRO SOLUCOES E LOGISTICA LTDA (CNPJ 58.660.797/0001-33)',
   EMAIL: 'tomdavozbr@gmail.com',
   CIDADE: 'Brasília/DF',
 
   /* Venda de créditos/assinatura (Asaas). Deixe false até o Asaas aprovar a conta e o passo a passo estar concluído.
      RAZAO_SOCIAL aparece nos Termos: preencha ANTES de ligar. */
   PAYMENTS_ENABLED: true,
-  RAZAO_SOCIAL: 'a empresa responsável pelo site',
+  RAZAO_SOCIAL: 'PINHEIRO SOLUCOES E LOGISTICA LTDA',
   CNPJ: '58.660.797/0001-33'
 };
 </script>
@@ -502,6 +502,7 @@ body[data-view=home] .pv-hero,body[data-view=home] .pv-hero.tdv-video-ready{disp
     <a href="#" class="font-display text-2xl">Tom da Voz</a>
     <nav class="flex items-center gap-1" aria-label="Principal">
       <span id="credit-pill" class="badge mr-1" hidden></span>
+      <a id="n-planos" href="#planos" class="btn btn-p hidden sm:inline-flex" hidden>Upgrade</a>
       <a href="artigos.html" class="btn btn-g hidden sm:inline-flex">Artigos</a>
       <a id="n-hist" href="#historico" class="btn btn-g" hidden>Histórico</a>
       <button id="b-login" type="button" class="btn btn-g">Entrar</button>
@@ -922,6 +923,38 @@ body[data-view=home] .pv-hero,body[data-view=home] .pv-hero.tdv-video-ready{disp
     </div>
   </section>
 
+  <section id="planos" data-home class="flex flex-col gap-5" hidden>
+    <div class="flex flex-col gap-1 text-center">
+      <h2 class="font-display text-4xl leading-none">Escolha seu plano</h2>
+      <p class="text-sm text-muted-foreground">Comece grátis. Faça upgrade quando precisar de mais análises e downloads.</p>
+    </div>
+    <div class="grid gap-4 md:grid-cols-3">
+      <div class="card flex flex-col gap-3 p-5">
+        <h3 class="font-display text-2xl">Grátis</h3>
+        <p><span class="text-3xl font-semibold">R$ 0</span></p>
+        <ul class="flex flex-1 flex-col gap-1.5 text-sm text-muted-foreground"><li>✓ 100 créditos todo mês</li><li>✓ Tom e extensão da voz</li><li>✓ Tom de músicas</li><li>✓ Player com transposição</li></ul>
+        <a href="#tools" class="btn btn-o">Usar grátis</a>
+      </div>
+      <div class="card flex flex-col gap-3 border-2 border-primary p-5">
+        <div class="flex items-center justify-between"><h3 class="font-display text-2xl">Assinatura</h3><span class="badge">Mais popular</span></div>
+        <p><span class="text-3xl font-semibold">R$ 19,90</span><span class="text-sm text-muted-foreground">/mês</span></p>
+        <ul class="flex flex-1 flex-col gap-1.5 text-sm text-muted-foreground"><li>✓ 500 créditos a cada mês</li><li>✓ Somados aos 100 grátis</li><li>✓ Cartão de crédito, cancele quando quiser</li><li>✓ Tudo do plano Grátis</li></ul>
+        <button type="button" class="btn btn-p" data-plan="sub500">Assinar agora</button>
+      </div>
+      <div class="card flex flex-col gap-3 p-5">
+        <h3 class="font-display text-2xl">Créditos avulsos</h3>
+        <p><span class="text-sm text-muted-foreground">a partir de</span> <span class="text-3xl font-semibold">R$ 9,90</span></p>
+        <ul class="flex flex-1 flex-col gap-1.5 text-sm text-muted-foreground"><li>✓ Pague só quando precisar</li><li>✓ Os créditos não expiram</li><li>✓ Pix ou cartão</li></ul>
+        <div class="flex flex-col gap-2">
+          <button type="button" class="btn btn-o justify-between" data-plan="pack200"><span>200 créditos</span><span>R$ 9,90 · Comprar agora</span></button>
+          <button type="button" class="btn btn-o justify-between" data-plan="pack600"><span>600 créditos</span><span>R$ 24,90 · Comprar agora</span></button>
+          <button type="button" class="btn btn-o justify-between" data-plan="pack1500"><span>1500 créditos</span><span>R$ 49,90 · Comprar agora</span></button>
+        </div>
+      </div>
+    </div>
+    <p class="text-center text-xs text-muted-foreground">Pagamento seguro pelo Asaas. Serviço prestado por PINHEIRO SOLUCOES E LOGISTICA LTDA, CNPJ 58.660.797/0001-33.</p>
+  </section>
+
   <section data-home class="flex flex-col gap-4">
     <div class="flex flex-col gap-2">
       <h2 class="font-display text-4xl leading-none">Perguntas frequentes</h2>
@@ -997,14 +1030,14 @@ body[data-view=home] .pv-hero,body[data-view=home] .pv-hero.tdv-video-ready{disp
     <h2 id="buy-h" class="font-display text-3xl">Comprar créditos</h2>
     <p class="text-sm text-muted-foreground">Os créditos comprados <b>não expiram</b> e são usados depois dos 100 grátis do mês. Pagamento seguro pelo Asaas (Pix ou cartão).</p>
     <div class="flex flex-col gap-2" id="buy-packs">
-      <button type="button" class="btn btn-o h-auto justify-between px-4 py-3 text-left" data-product="pack200"><span><b>200 créditos</b></span><span>R$ 9,90</span></button>
-      <button type="button" class="btn btn-o h-auto justify-between px-4 py-3 text-left" data-product="pack600"><span><b>600 créditos</b> <span class="text-xs text-muted-foreground">melhor valor</span></span><span>R$ 24,90</span></button>
-      <button type="button" class="btn btn-o h-auto justify-between px-4 py-3 text-left" data-product="pack1500"><span><b>1500 créditos</b></span><span>R$ 49,90</span></button>
+      <div class="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3"><div><b>200 créditos</b><div class="text-sm text-muted-foreground">R$ 9,90</div></div><button type="button" class="btn btn-p" data-product="pack200">Comprar agora</button></div>
+      <div class="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3"><div><b>600 créditos</b> <span class="text-xs text-muted-foreground">melhor valor</span><div class="text-sm text-muted-foreground">R$ 24,90</div></div><button type="button" class="btn btn-p" data-product="pack600">Comprar agora</button></div>
+      <div class="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3"><div><b>1500 créditos</b><div class="text-sm text-muted-foreground">R$ 49,90</div></div><button type="button" class="btn btn-p" data-product="pack1500">Comprar agora</button></div>
     </div>
     <div class="flex flex-col gap-2 rounded-lg border border-border p-4">
       <div class="flex items-baseline justify-between gap-3"><b>Assinatura mensal</b><span>R$ 19,90/mês</span></div>
       <p class="text-sm text-muted-foreground">500 créditos a cada mês, no cartão de crédito. Cancele quando quiser.</p>
-      <button type="button" class="btn btn-p" id="b-sub" data-product="sub500">Assinar</button>
+      <button type="button" class="btn btn-p" id="b-sub" data-product="sub500">Assinar agora</button>
       <button type="button" class="btn btn-o" id="b-cancel-sub" hidden>Cancelar assinatura</button>
     </div>
     <div id="buy-cpf-row" class="flex flex-col gap-1.5" hidden>
@@ -1013,7 +1046,7 @@ body[data-view=home] .pv-hero,body[data-view=home] .pv-hero.tdv-video-ready{disp
       <span class="text-xs text-muted-foreground">Enviado apenas ao Asaas para emitir a cobrança. Não fica guardado no Tom da Voz.</span>
     </div>
     <p id="buy-msg" role="status" aria-live="polite" class="text-sm"></p>
-    <p class="text-xs text-muted-foreground">Ao comprar você concorda com os <a class="link" href="termos.html" data-legal="termos">Termos de Uso</a>, inclusive o direito de arrependimento de 7 dias.</p>
+    <p class="text-xs text-muted-foreground">Ao comprar você concorda com os <a class="link" href="termos.html" data-legal="termos">Termos de Uso</a>.</p>
     <div class="flex justify-end"><button type="button" id="b-buy-x" class="btn btn-o">Fechar</button></div>
   </div>
 </dialog>
@@ -1679,7 +1712,7 @@ function renderUser(){
 }
 function renderCredits(){
   var c=S.credits, u=S.user;
-  $('buy-row').hidden=!(PAY&&u);
+  $('buy-row').hidden=!(PAY&&u); $('planos').hidden=!PAY; $('n-planos').hidden=!PAY; $('n-planos').classList.toggle('hidden',!PAY);
   if(!u){ $('credit-text').textContent='Entre para usar seus créditos'; $('usage-bar').style.width='0%'; return; }
   if(!c){ $('credit-text').textContent='Carregando...'; return; }
   var buy=c.purchased||0, mb=(c.unlimited||c.monthly_balance==null)?c.balance:c.monthly_balance;
@@ -1768,6 +1801,7 @@ function cancelSub(){
   }).catch(function(){ $('b-cancel-sub').disabled=false; buyBusy(false); buyMsg('Não consegui cancelar agora.',true); });
 }
 if(PAY){
+  document.querySelectorAll('[data-plan]').forEach(function(b){ b.addEventListener('click',function(){ if(!S.user){ openLogin('Entre para comprar créditos.'); return; } openBuy(); startBuy(b.dataset.plan); }); });
   $('b-buy').addEventListener('click',openBuy);
   $('b-limit-buy').addEventListener('click',openBuy);
   $('b-buy-x').addEventListener('click',function(){ $('dlg-buy').close(); });
