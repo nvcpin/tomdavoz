@@ -1804,6 +1804,7 @@ function cancelSub(){
 }
 if(PAY){
   document.querySelectorAll('[data-plan]').forEach(function(b){ b.addEventListener('click',function(){ if(!S.user){ openLogin('Entre para comprar créditos.'); return; } openBuy(); startBuy(b.dataset.plan); }); });
+  window.addEventListener('pageshow',function(e){ if(e.persisted){ buyBusy(false); buyMsg(''); if($('dlg-buy').open) $('dlg-buy').close(); } });
   $('buy-cpf-go').addEventListener('click',function(){ if(lastProduct) startBuy(lastProduct); });
   $('b-buy').addEventListener('click',openBuy);
   $('b-limit-buy').addEventListener('click',openBuy);
