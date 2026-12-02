@@ -697,6 +697,19 @@ body[data-view=home] .pv-hero,body[data-view=home] .pv-hero.tdv-video-ready{disp
         <div id="m-changes"></div>
       </div>
 
+      <div class="flex flex-col gap-3 border-t border-border pt-5" id="m-chords-box">
+        <h3 class="lbl">Cifra da música</h3>
+        <p class="text-sm text-muted-foreground">Descubra os acordes da música, na ordem em que tocam. Sem custo extra: já está incluído na análise. É uma estimativa (acordes maiores e menores) e pode errar em trechos com muito ruído.</p>
+        <div><button type="button" id="b-chords" class="btn btn-p">Cifrar esta música</button></div>
+        <div id="m-chords-out" class="flex flex-col gap-3" hidden>
+          <pre id="m-chords-pre" class="cifra-out overflow-x-auto whitespace-pre text-sm" style="font-family:ui-monospace,Menlo,Consolas,monospace"></pre>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="b-chords-copy" class="btn btn-o h-10 px-4">Copiar</button>
+            <button type="button" id="b-chords-cifra" class="btn btn-p h-10 px-4">Levar para a ferramenta Cifra (transpor e capotraste)</button>
+          </div>
+        </div>
+      </div>
+
       <div class="flex flex-col gap-5 border-t border-border pt-5" id="player">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-base font-semibold">Ajustar o tom da música</h3>
@@ -2101,7 +2114,7 @@ function analyzeMusicFile(file){
         var top=res.opts[0], name=file.name.replace(/\.[^.]+$/,'');
         return charge('music','music','Música: '+keyShort(top.t,top.minor)+' ('+keyPT(top.t,top.minor)+')',(name.length>60?name.slice(0,57)+'...':name)+' · confiança '+res.level).then(function(ok){
           if(!ok) return;
-          M={res:res,sel:0,name:file.name}; P.buf=buf; P.offset=0; P.semis=0;
+          M={res:res,sel:0,name:file.name}; CH.list=null; $('m-chords-out').hidden=true; $('b-chords').textContent='Cifrar esta música'; P.buf=buf; P.offset=0; P.semis=0;
           renderMusic(); tdvEvent('tdv_music_analysis'); setStatus('Pronto. Tom da música estimado (confiança '+res.level+'). Use o player para ajustar o tom.');
           $('r-music').scrollIntoView({behavior:'smooth',block:'start'});
         });
@@ -2149,6 +2162,55 @@ function renderChanges(){
   box.appendChild(ul);
   box.appendChild(el('p','mt-2 text-sm text-muted-foreground','As mudanças são estimadas e podem errar em trechos curtos. O tom grande acima vale para o trecho principal.'));
 }
+
+/* ---------- cifra da música: tríades (maior/menor) sobre o croma, com suavização no tempo ---------- */
+var CH_TPL=(function(){ var o=[], r, q, ints=[[0,4,7],[0,3,7]], i; for(r=0;r<12;r++) for(q=0;q<2;q++){ var v=new Float32Array(12), n=0; for(i=0;i<3;i++) v[(r+ints[q][i])%12]=i===0?1.15:1; for(i=0;i<12;i++) n+=v[i]*v[i]; n=Math.sqrt(n); for(i=0;i<12;i++) v[i]/=n; o.push({root:r,minor:q===1,v:v}); } return o; })();
+function detectChords(A,key){
+  var n=A.n, S=24, rm=key.minor?(key.t+3)%12:key.t, dia={}, i, f, s, k;
+  [[0,0],[2,1],[4,1],[5,0],[7,0],[9,1]].forEach(function(d){ dia[((rm+d[0])%12)+'-'+d[1]]=1; });
+  var em=new Float32Array(n*S), nz=new Uint8Array(n);
+  for(f=0;f<n;f++){
+    var q=0, c=A.chroma, o=f*12; for(k=0;k<12;k++) q+=c[o+k]*c[o+k];
+    if(q<=1e-9){ continue; } nz[f]=1; q=Math.sqrt(q);
+    for(s=0;s<S;s++){ var t=CH_TPL[s], d=0; for(k=0;k<12;k++) d+=c[o+k]/q*t.v[k];
+      d+=.14*A.bass[o+t.root]+(dia[t.root+'-'+(t.minor?1:0)]?.06:0); em[f*S+s]=d; }
+  }
+  var PEN=.22, sc=new Float32Array(S), nx=new Float32Array(S), bp=new Uint8Array(n*S), best, bi;
+  for(f=0;f<n;f++){
+    best=-1e9; bi=0; for(s=0;s<S;s++) if(sc[s]>best){ best=sc[s]; bi=s; }
+    for(s=0;s<S;s++){ var stay=sc[s], chg=best-PEN; if(stay>=chg){ nx[s]=stay; bp[f*S+s]=s; } else { nx[s]=chg; bp[f*S+s]=bi; } if(nz[f]) nx[s]+=em[f*S+s]; }
+    var tmp=sc; sc=nx; nx=tmp;
+  }
+  best=-1e9; bi=0; for(s=0;s<S;s++) if(sc[s]>best){ best=sc[s]; bi=s; }
+  var path=new Array(n); for(f=n-1;f>=0;f--){ path[f]=bi; bi=bp[f*S+bi]; }
+  var flat=[5,10,3,8,1].indexOf(rm)>=0, nm=flat?NAMES_FL:SHARP, segs=[], cur=-1, st=0;
+  for(f=0;f<=n;f++){
+    var p=f<n?(nz[f]?path[f]:cur):-2;
+    if(p!==cur){ if(cur>=0) segs.push({from:A.t0+st*A.hop,to:A.t0+f*A.hop,name:nm[CH_TPL[cur].root]+(CH_TPL[cur].minor?'m':'')}); cur=p; st=f; }
+  }
+  var out=[]; segs.forEach(function(g){ var l=out[out.length-1]; if(l&&l.name===g.name) l.to=g.to; else out.push(g); });
+  return out;
+}
+var CH={list:null};
+function chordsText(withTimes){
+  var L=CH.list, lines=[], i, j, row;
+  for(i=0;i<L.length;i+=4){ row=[]; for(j=i;j<Math.min(L.length,i+4);j++) row.push(L[j].name); lines.push((withTimes?fmt(L[i].from)+'  ':'')+row.map(function(x){ return (x+'      ').slice(0,7); }).join('').replace(/\s+$/,'')); }
+  return lines.join('\n');
+}
+function runChords(){
+  if(!M||!P.buf) return; var b=$('b-chords'); b.disabled=true; setBusy(true); setStatus('Descobrindo os acordes (pode levar um pouco)...'); setProgress(0);
+  resampleMono(P.buf,ANA_SR,0,P.buf.duration).then(function(x){ return analyzeChroma(x,ANA_SR,function(p){ setProgress(p); return tick(); }); }).then(function(A){
+    setProgress(null);
+    if(!A){ setStatus('Não consegui identificar acordes nessa música (pouco conteúdo musical).',true); return; }
+    CH.list=detectChords(A,mKey());
+    if(!CH.list.length){ setStatus('Não consegui identificar acordes nessa música.',true); return; }
+    $('m-chords-pre').textContent=chordsText(true); $('m-chords-out').hidden=false; b.textContent='Cifrar de novo';
+    setStatus('Cifra pronta. Confira de ouvido: os acordes são uma estimativa.'); tdvEvent('tdv_chords');
+  }).catch(function(){ setProgress(null); setStatus('Algo deu errado ao cifrar. Tente de novo.',true); }).then(function(){ b.disabled=false; setBusy(false); });
+}
+$('b-chords').addEventListener('click',runChords);
+$('b-chords-copy').addEventListener('click',function(){ var t=chordsText(true); (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ setStatus('Cifra copiada.'); },function(){ setStatus('Não consegui copiar. Selecione o texto e copie.',true); }); });
+$('b-chords-cifra').addEventListener('click',function(){ if(!CH.list) return; var k=mKey(); $('c-in').value=chordsText(false); $('c-orig').value=k.t+'-'+(k.minor?1:0); $('c-dest').value=String(mod12(P.semis)); $('c-title').value=(M.name||'').replace(/\.[^.]+$/,'').slice(0,120); C.sig=null; renderCifra(); go('cifra'); $('c-in').focus(); });
 
 /* comparação com a voz */
 function renderCompare(){
