@@ -1043,6 +1043,7 @@ body[data-view=home] .pv-hero,body[data-view=home] .pv-hero.tdv-video-ready{disp
       <label for="buy-cpf" class="lbl">CPF ou CNPJ (exigido pelo meio de pagamento)</label>
       <input id="buy-cpf" class="inp" inputmode="numeric" autocomplete="off" placeholder="Só números">
       <span class="text-xs text-muted-foreground">Enviado apenas ao Asaas para emitir a cobrança. Não fica guardado no Tom da Voz.</span>
+      <button type="button" id="buy-cpf-go" class="btn btn-p mt-1">Continuar para o pagamento</button>
     </div>
     <p id="buy-msg" role="status" aria-live="polite" class="text-sm"></p>
     <p class="text-xs text-muted-foreground">Ao comprar você concorda com os <a class="link" href="termos.html" data-legal="termos">Termos de Uso</a>.</p>
@@ -1777,13 +1778,15 @@ function openBuy(){
   buyMsg(''); buyBusy(false); $('b-sub').hidden=false; $('b-cancel-sub').hidden=true; loadBilling();
   if(!$('dlg-buy').open) $('dlg-buy').showModal(); tdvEvent('tdv_buy_open');
 }
+var lastProduct='';
 function startBuy(product){
+  lastProduct=product;
   buyBusy(true); buyMsg('Abrindo o pagamento seguro...');
   var cpf=($('buy-cpf').value||'').replace(/\D/g,'');
   checkoutCall({product:product,cpfCnpj:cpf||undefined}).then(function(j){
     if(j.url){ tdvEvent('tdv_checkout_start'); location.href=j.url; return; }
     buyBusy(false);
-    if(j.error==='need_cpf'){ $('buy-cpf-row').hidden=false; $('buy-cpf').focus(); buyMsg('Para emitir a cobrança, o meio de pagamento exige CPF ou CNPJ. Preencha e toque na opção de novo.',true); }
+    if(j.error==='need_cpf'){ $('buy-cpf-row').hidden=false; $('buy-cpf').focus(); buyMsg('Para emitir a cobrança, o meio de pagamento exige CPF ou CNPJ. Preencha e toque em Continuar.',true); }
     else if(j.error==='invalid_cpf') buyMsg('CPF ou CNPJ inválido. Confira os números.',true);
     else if(j.error==='already_subscribed') { buyMsg('Você já tem uma assinatura ativa.',true); loadBilling(); }
     else if(j.error==='too_many') buyMsg('Muitas tentativas seguidas. Aguarde alguns minutos.',true);
@@ -1801,6 +1804,7 @@ function cancelSub(){
 }
 if(PAY){
   document.querySelectorAll('[data-plan]').forEach(function(b){ b.addEventListener('click',function(){ if(!S.user){ openLogin('Entre para comprar créditos.'); return; } openBuy(); startBuy(b.dataset.plan); }); });
+  $('buy-cpf-go').addEventListener('click',function(){ if(lastProduct) startBuy(lastProduct); });
   $('b-buy').addEventListener('click',openBuy);
   $('b-limit-buy').addEventListener('click',openBuy);
   $('b-buy-x').addEventListener('click',function(){ $('dlg-buy').close(); });
