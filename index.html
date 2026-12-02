@@ -1932,7 +1932,7 @@ function renderKey(){
   if(K.opts.length>1){
     $('cands-msg').textContent=lvl==='alta'?'Tons que usam as mesmas notas. Toque no piano e escolha o que soa melhor:':'Outros tons que também combinam com a sua voz. Toque no piano e escolha o que soa melhor:';
     K.opts.forEach(function(o,i){
-      var b=el('button','chip',keyShort(o.t,o.minor)+' · '+keyPT(o.t,o.minor)); b.type='button'; b.setAttribute('aria-pressed',i===K.sel);
+      var b=el('button','chip',keyShort(o.t,o.minor)+' · '+keyPT(o.t,o.minor)+(o.minor?'':' (relativo '+keyShort((o.t+9)%12,true)+')')); b.type='button'; b.setAttribute('aria-pressed',i===K.sel);
       b.addEventListener('click',function(){ K.sel=i; renderKey(); playKey(o.t,o.minor); }); chips.appendChild(b);
     });
   }
