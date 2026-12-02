@@ -1162,7 +1162,7 @@ function options(keys,lvl){
 }
 /* voz (sem acompanhamento): só tons maiores. Um tom menor vira o seu relativo maior (mesmas notas) */
 function optionsMajor(keys,lvl){
-  lvl=lvl||conf(keys); var target=lvl==='baixa'?3:lvl==='média'?2:1, out=[], seen={}, i, t;
+  lvl=lvl||conf(keys); var target=lvl==='baixa'?3:1, out=[], seen={}, i, t;   /* confiança média ou alta: 1 tom só */
   for(i=0;i<keys.length&&out.length<target;i++){ t=keys[i].minor?(keys[i].t+3)%12:keys[i].t; if(seen[t]) continue; seen[t]=1; out.push({t:t,minor:false,r:keys[i].r}); }
   return out;
 }
@@ -1979,7 +1979,7 @@ function concludeVoice(mode,tr){
       setStatus('Pronto. Sua extensão foi medida (confiança '+res.level+'). Toque no piano para ouvir as notas.');
       $('r-range').scrollIntoView({behavior:'smooth',block:'start'});
     } else {
-      K={res:res,opts:optionsMajor(res.keys,res.level),sel:0,example:false,osc:res.wob>=.15}; if(K.osc) K.opts=K.opts.slice(0,2);; renderKey(); tdvEvent('tdv_voice_key');
+      K={res:res,opts:null,sel:0,example:false,osc:res.wob>=.15}; K.opts=K.osc?optionsMajor(res.keys,'baixa').slice(0,2):optionsMajor(res.keys,res.level);; renderKey(); tdvEvent('tdv_voice_key');
       setStatus('Pronto. Tom estimado a partir de '+Math.round(res.secs)+' segundos de voz.');
       $('r-key').scrollIntoView({behavior:'smooth',block:'start'});
     }
