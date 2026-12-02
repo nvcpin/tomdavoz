@@ -1196,9 +1196,11 @@ function summarizeKey(tr){
   var q=voiceQuality(sm,tr), m=sm.m;
   var hist=[0,0,0,0,0,0,0,0,0,0,0,0]; m.forEach(function(v){ hist[mod12(Math.round(v))]++; });
   var tl=Math.max(6,Math.round(m.length*.04)), tail=sortedCopy(m.slice(-tl)), tpc=mod12(Math.round(tail[tail.length>>1]));
+  var sx=0, sy=0; m.forEach(function(v){ sx+=Math.cos(2*Math.PI*(v-Math.round(v))); sy+=Math.sin(2*Math.PI*(v-Math.round(v))); });
+  var off=Math.atan2(sy,sx)/(2*Math.PI), wob=0; m.forEach(function(v){ var d=Math.abs(((v-off+.5)%1+1)%1-.5); if(d>.3) wob++; }); wob/=m.length;   /* parte do tempo entre dois semitons */
   var hk=hist.slice(); hk[tpc]+=m.length*.06;
   var qq=quant(sortedCopy(m)), keys=rankKeys(hk), lvl=levelMin(conf(keys),q.level);
-  return {hist:hist,keys:keys,lo:qq(.03),hi:qq(.97),frames:m.length,quality:q,level:lvl,secs:q.secs};
+  return {hist:hist,keys:keys,lo:qq(.03),hi:qq(.97),frames:m.length,quality:q,level:lvl,secs:q.secs,wob:wob};
 }
 function summarizeRange(tr){
   var sm=cleanTrack(tr); if(!sm) return null;
@@ -1927,10 +1929,10 @@ function renderKey(){
   var res=K.res, c=K.opts[K.sel], lvl=res.level;
   $('badge').hidden=!K.example;
   $('k-big').textContent=keyShort(c.t,c.minor); $('k-pt').textContent=keyPT(c.t,c.minor);
-  $('k-conf').textContent=K.example?'':(lvl==='baixa'?qualityHint(res.quality):'Confiança '+lvl);
+  $('k-conf').textContent=K.example?'':(K.osc?'Áudio com muitas oscilações na voz (a nota varia entre semitons vizinhos). Mostramos só os 2 tons mais prováveis. Para uma resposta mais certa, cante de novo com as notas mais firmes.':(lvl==='baixa'?qualityHint(res.quality):'Confiança '+lvl));
   var box=$('cands'), chips=$('chips'); chips.textContent=''; box.hidden=K.opts.length<2;
   if(K.opts.length>1){
-    $('cands-msg').textContent=lvl==='alta'?'Tons que usam as mesmas notas. Toque no piano e escolha o que soa melhor:':'Outros tons que também combinam com a sua voz. Toque no piano e escolha o que soa melhor:';
+    $('cands-msg').textContent=K.osc?'Os 2 tons mais prováveis. Toque no piano e escolha o que soa melhor:':lvl==='alta'?'Tons que usam as mesmas notas. Toque no piano e escolha o que soa melhor:':'Outros tons que também combinam com a sua voz. Toque no piano e escolha o que soa melhor:';
     K.opts.forEach(function(o,i){
       var b=el('button','chip',keyShort(o.t,o.minor)+' · '+keyPT(o.t,o.minor)+(o.minor?'':' (relativo '+keyShort((o.t+9)%12,true)+')')); b.type='button'; b.setAttribute('aria-pressed',i===K.sel);
       b.addEventListener('click',function(){ K.sel=i; renderKey(); playKey(o.t,o.minor); }); chips.appendChild(b);
@@ -1977,7 +1979,7 @@ function concludeVoice(mode,tr){
       setStatus('Pronto. Sua extensão foi medida (confiança '+res.level+'). Toque no piano para ouvir as notas.');
       $('r-range').scrollIntoView({behavior:'smooth',block:'start'});
     } else {
-      K={res:res,opts:optionsMajor(res.keys,res.level),sel:0,example:false}; renderKey(); tdvEvent('tdv_voice_key');
+      K={res:res,opts:optionsMajor(res.keys,res.level),sel:0,example:false,osc:res.wob>=.15}; if(K.osc) K.opts=K.opts.slice(0,2);; renderKey(); tdvEvent('tdv_voice_key');
       setStatus('Pronto. Tom estimado a partir de '+Math.round(res.secs)+' segundos de voz.');
       $('r-key').scrollIntoView({behavior:'smooth',block:'start'});
     }
