@@ -499,8 +499,8 @@ body[data-view=home] .pv-hero,body[data-view=home] .pv-hero.tdv-video-ready{disp
 
 <header class="border-b border-border bg-card/60 backdrop-blur-md">
   <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
-    <a href="#" class="font-display text-2xl">Tom da Voz</a>
-    <nav class="flex items-center gap-1" aria-label="Principal">
+    <a href="#" class="shrink-0 whitespace-nowrap font-display text-2xl">Tom da Voz</a>
+    <nav class="flex min-w-0 items-center gap-1" aria-label="Principal">
       <span id="credit-pill" class="badge mr-1" hidden></span>
       <a id="n-planos" href="#planos" class="btn btn-p hidden sm:inline-flex" hidden>Upgrade</a>
       <a href="artigos.html" class="btn btn-g hidden sm:inline-flex">Artigos</a>
@@ -1733,7 +1733,7 @@ function renderUser(){
 }
 function renderCredits(){
   var c=S.credits, u=S.user;
-  $('buy-row').hidden=!(PAY&&u); $('planos').hidden=!PAY; $('n-planos').hidden=!PAY; $('n-planos').classList.toggle('hidden',!PAY);
+  $('buy-row').hidden=!(PAY&&u); $('planos').hidden=!PAY; $('n-planos').hidden=!PAY;
   if(!u){ $('credit-text').textContent='Entre para usar seus créditos'; $('usage-bar').style.width='0%'; return; }
   if(!c){ $('credit-text').textContent='Carregando...'; return; }
   var buy=c.purchased||0, mb=(c.unlimited||c.monthly_balance==null)?c.balance:c.monthly_balance;
