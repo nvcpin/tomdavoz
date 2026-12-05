@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Tom da Voz">
+  <rect width="64" height="64" rx="15" fill="#14352f"/>
+  <g fill="#8ce3c6">
+    <rect x="11" y="25" width="6" height="14" rx="3"/>
+    <rect x="20" y="17" width="6" height="30" rx="3"/>
+    <rect x="29" y="9" width="6" height="46" rx="3"/>
+    <rect x="38" y="19" width="6" height="26" rx="3"/>
+    <rect x="47" y="27" width="6" height="10" rx="3"/>
+  </g>
+  <circle cx="32" cy="9" r="0" fill="#f0a23a"/>
+  <rect x="29" y="9" width="6" height="12" rx="3" fill="#f0a23a"/>
+</svg>
