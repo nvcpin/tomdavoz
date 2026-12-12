@@ -579,6 +579,9 @@ body:not([data-view=home]) .tool[data-v=cifrar]{display:none!important}
       <button type="button" id="b-buy" class="btn btn-p h-9">Comprar créditos</button>
       <span class="text-xs text-muted-foreground">Créditos comprados não expiram.</span>
     </div>
+    <div id="low-nudge" class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm" hidden>
+      <span id="low-nudge-t"></span><button type="button" id="b-low-sub" class="btn btn-p h-9">Assinar por R$ 19,90/mês</button>
+    </div>
   </section>
 
   <div id="statusbox" data-tool class="flex flex-col gap-2">
@@ -1791,12 +1794,16 @@ function renderUser(){
 function renderCredits(){
   var c=S.credits, u=S.user;
   $('buy-row').hidden=!(PAY&&u); $('planos').hidden=!PAY; $('n-planos').hidden=!PAY;
-  if(!u){ $('credit-text').textContent='Entre para usar seus créditos'; $('usage-bar').style.width='0%'; return; }
+  if(!u){ S.sub=undefined; S.subAsked=false; $('low-nudge').hidden=true; $('credit-text').textContent='Entre para usar seus créditos'; $('usage-bar').style.width='0%'; return; }
   if(!c){ $('credit-text').textContent='Carregando...'; return; }
   var buy=c.purchased||0, mb=(c.unlimited||c.monthly_balance==null)?c.balance:c.monthly_balance;
   $('credit-text').textContent=buy>0?(mb+' de '+c.monthly+' grátis (renovam em '+ptDate(c.resets_on)+') + '+buy+' comprados'):(c.balance+' de '+c.monthly+' créditos · renovam em '+ptDate(c.resets_on));
   $('usage-bar').style.width=Math.max(0,Math.min(100,mb/c.monthly*100))+'%';
   $('credit-pill').textContent=c.balance+' créditos';
+  var low=PAY&&!c.unlimited&&c.balance<=Math.max(COSTS.music||20,20)&&S.sub!==true;
+  $('low-nudge').hidden=!low;
+  if(low){ $('low-nudge-t').textContent=c.balance<=0?'Seus créditos acabaram.':'Restam '+c.balance+' créditos.'; $('low-nudge-t').textContent+=' Com a assinatura você tem 500 créditos por mês.'; }
+  if(PAY&&S.sub===undefined&&!S.subAsked){ S.subAsked=true; B.rpc('my_billing').then(function(b){ S.sub=!!(b&&b.subscription); renderCredits(); }).catch(function(){ S.sub=false; }); }
   COSTS.voice=c.voice_cost||COSTS.voice; COSTS.music=c.music_cost||COSTS.music; COSTS.download=c.download_cost||COSTS.download;
   $('p-dl').textContent='Baixar áudio transposto ('+COSTS.download+' créditos)';
 }
@@ -1845,7 +1852,7 @@ function checkoutCall(payload){
 }
 function loadBilling(){
   return B.rpc('my_billing').then(function(b){
-    var sub=!!(b&&b.subscription); $('b-cancel-sub').hidden=!sub; $('b-sub').hidden=sub;
+    var sub=!!(b&&b.subscription); S.sub=sub; $('b-cancel-sub').hidden=!sub; $('b-sub').hidden=sub;
     if(sub) buyMsg('Você tem uma assinatura mensal ativa.');
   }).catch(function(){});
 }
@@ -1894,6 +1901,7 @@ if(PAY){
   $('b-limit-buy').addEventListener('click',openBuy);
   $('b-buy-x').addEventListener('click',function(){ $('dlg-buy').close(); });
   $('b-cancel-sub').addEventListener('click',cancelSub);
+  $('b-low-sub').addEventListener('click',function(){ tdvEvent('tdv_low_credit_cta'); openBuy(); });
   document.querySelectorAll('#dlg-buy [data-product]').forEach(function(b){ b.addEventListener('click',function(){ startBuy(b.dataset.product); }); });
   /* volta do pagamento: atualiza o saldo (o aviso do Asaas pode levar alguns segundos) */
   document.addEventListener('visibilitychange',function(){ if(!document.hidden&&S.user){ refreshCredits().catch(function(){}); setTimeout(function(){ if(S.user) refreshCredits().catch(function(){}); },6000); } });
