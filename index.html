@@ -745,6 +745,13 @@ body:not([data-view=home]) .tool[data-v=cifrar]{display:none!important}
         <div id="m-chords-out" class="flex flex-col gap-3" hidden>
           <div id="m-chords-sum" class="text-sm"></div>
           <div id="m-chords-capo" class="rounded-lg border border-border p-3 text-sm" hidden></div>
+          <div class="rounded-lg border border-border p-3 text-sm flex flex-col gap-2">
+            <label for="m-lyr" class="font-semibold">Cifra com letra</label>
+            <p class="text-xs text-muted-foreground">Cole a letra inteira (só de músicas que você pode usar). Os acordes são distribuídos pelos versos na ordem em que tocam; depois ajuste na ferramenta Cifra, arrastando os acordes sobre as sílabas certas.</p>
+            <textarea id="m-lyr" class="inp" rows="5" maxlength="6000" placeholder="Cole a letra aqui, um verso por linha"></textarea>
+            <div class="flex flex-wrap gap-2"><button type="button" id="b-lyr" class="btn btn-o h-10 px-4">Montar cifra com letra</button><button type="button" id="b-lyr-go" class="btn btn-p h-10 px-4" hidden>Levar para a ferramenta Cifra</button></div>
+            <pre id="m-lyr-out" class="text-sm" style="font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap" hidden></pre>
+          </div>
           <div id="m-chords-pre" class="flex flex-col gap-1.5" style="font-family:ui-monospace,Menlo,Consolas,monospace"></div>
           <p class="text-xs text-muted-foreground">Toque em um acorde para corrigir. Reconhece sétima maior (7M), sétima, sexta e baixo trocado (barra) quando a evidência é clara.</p>
           <div class="flex flex-wrap items-center gap-2">
@@ -2334,6 +2341,18 @@ function renderCapo(){
   cb.addEventListener('click',function(){ var t='Capotraste na casa '+o.fret+'\n'+capoText(o.fret); (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ setStatus('Cifra com capotraste copiada.'); },function(){ setStatus('Não consegui copiar. Selecione o texto e copie.',true); }); });
   box.appendChild(cb);
 }
+function lyricsCifra(lyr,names){
+  var ls=lyr.replace(/\r\n?/g,'\n').split('\n').map(function(l){ return l.replace(/\s+$/,''); }).filter(function(l){ return l.trim(); });
+  if(!ls.length||!names.length) return '';
+  var tot=ls.reduce(function(a,l){ return a+l.length; },0), ci=0, out=[], acc=0;
+  ls.forEach(function(l,li){
+    var left=names.length-ci, linesLeft=ls.length-li, n=Math.max(1,Math.round(left/linesLeft)); if(li===ls.length-1) n=left; n=Math.min(n,left);
+    var line='', k, pos;
+    for(k=0;k<n;k++){ pos=Math.floor(l.length*k/n); if(k>0){ var sp=l.indexOf(' ',pos); pos=sp<0?pos:sp+1; } while(line.length<pos) line+=' '; if(line.length&&line.charAt(line.length-1)!==' ') line+=' '; line+=names[ci+k]; }
+    ci+=n; if(n>0) out.push(line); out.push(l);
+  });
+  return out.join('\n');
+}
 function chordsText(withTimes){
   var L=CH.list, lines=[], i, j, row;
   for(i=0;i<L.length;i+=4){ row=[]; for(j=i;j<Math.min(L.length,i+4);j++) row.push(L[j].name); lines.push((withTimes?fmt(L[i].from)+'  ':'')+row.map(function(x){ return (x+'      ').slice(0,7); }).join('').replace(/\s+$/,'')); }
@@ -2351,6 +2370,11 @@ function runChords(){
   }).catch(function(){ setProgress(null); setStatus('Algo deu errado ao cifrar. Tente de novo.',true); }).then(function(){ b.disabled=false; setBusy(false); });
 }
 $('b-chords').addEventListener('click',runChords);
+$('b-lyr').addEventListener('click',function(){
+  var t=$('m-lyr').value; if(!t.trim()||!CH.list){ setStatus('Cole a letra primeiro.',true); return; }
+  var r=lyricsCifra(t,CH.list.map(function(g){ return g.name; })); var o=$('m-lyr-out'); o.textContent=r; o.hidden=false; $('b-lyr-go').hidden=false;
+});
+$('b-lyr-go').addEventListener('click',function(){ var k=mKey(); $('c-in').value=$('m-lyr-out').textContent; $('c-orig').value=k.t+'-'+(k.minor?1:0); $('c-dest').value=String(mod12(P.semis)); $('c-title').value=(M.name||'').replace(/\.[^.]+$/,'').slice(0,120); C.sig=null; renderCifra(); go('cifra'); });
 $('b-chords-reset').addEventListener('click',function(){ CH.list.forEach(function(g){ g.name=g.base; }); renderChords(); });
 $('b-chords-copy').addEventListener('click',function(){ var t=chordsText(true); (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ setStatus('Cifra copiada.'); },function(){ setStatus('Não consegui copiar. Selecione o texto e copie.',true); }); });
 $('b-chords-cifra').addEventListener('click',function(){ if(!CH.list) return; var k=mKey(); $('c-in').value=chordsText(false); $('c-orig').value=k.t+'-'+(k.minor?1:0); $('c-dest').value=String(mod12(P.semis)); $('c-title').value=(M.name||'').replace(/\.[^.]+$/,'').slice(0,120); C.sig=null; renderCifra(); go('cifra'); $('c-in').focus(); });
