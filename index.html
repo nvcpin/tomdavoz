@@ -742,9 +742,12 @@ body:not([data-view=home]) .tool[data-v=cifrar]{display:none!important}
         <p class="text-sm text-muted-foreground">Descubra os acordes da música, na ordem em que tocam. Sem custo extra: já está incluído na análise. É uma estimativa (acordes maiores e menores) e pode errar em trechos com muito ruído.</p>
         <div><button type="button" id="b-chords" class="btn btn-p">Cifrar esta música</button></div>
         <div id="m-chords-out" class="flex flex-col gap-3" hidden>
-          <pre id="m-chords-pre" class="cifra-out overflow-x-auto whitespace-pre text-sm" style="font-family:ui-monospace,Menlo,Consolas,monospace"></pre>
+          <div id="m-chords-sum" class="text-sm"></div>
+          <div id="m-chords-pre" class="flex flex-col gap-1.5" style="font-family:ui-monospace,Menlo,Consolas,monospace"></div>
+          <p class="text-xs text-muted-foreground">Toque em um acorde para corrigir. Reconhece sétima maior (7M), sétima, sexta e baixo trocado (barra) quando a evidência é clara.</p>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" id="b-chords-copy" class="btn btn-o h-10 px-4">Copiar</button>
+            <button type="button" id="b-chords-reset" class="btn btn-g h-10 px-4" hidden>Desfazer correções</button>
             <button type="button" id="b-chords-cifra" class="btn btn-p h-10 px-4">Levar para a ferramenta Cifra (transpor e capotraste)</button>
           </div>
         </div>
@@ -2236,12 +2239,65 @@ function detectChords(A,key){
   var flat=[5,10,3,8,1].indexOf(rm)>=0, nm=flat?NAMES_FL:SHARP, segs=[], cur=-1, st=0;
   for(f=0;f<=n;f++){
     var p=f<n?(nz[f]?path[f]:cur):-2;
-    if(p!==cur){ if(cur>=0) segs.push({from:A.t0+st*A.hop,to:A.t0+f*A.hop,name:nm[CH_TPL[cur].root]+(CH_TPL[cur].minor?'m':'')}); cur=p; st=f; }
+    if(p!==cur){ if(cur>=0) segs.push({from:A.t0+st*A.hop,to:A.t0+f*A.hop,f0:st,f1:f,s:cur}); cur=p; st=f; }
   }
-  var out=[]; segs.forEach(function(g){ var l=out[out.length-1]; if(l&&l.name===g.name) l.to=g.to; else out.push(g); });
+  /* funde trechos vizinhos do mesmo acorde e dá o nome completo (7ª, 6ª, baixo) */
+  var out=[]; segs.forEach(function(g){ var l=out[out.length-1]; if(l&&l.s===g.s){ l.to=g.to; l.f1=g.f1; } else out.push(g); });
+  out.forEach(function(g){ g.name=chordName(A,g,nm,rm); g.base=g.name; });
   return out;
 }
+/* Nome do acorde: 7M / 7 / m7 / 6 e baixo (barra) só quando a evidência é clara no trecho */
+function chordName(A,g,nm,rm){
+  var t=CH_TPL[g.s], r=t.root, c=new Float32Array(12), b=new Float32Array(12), n=0, f, k, o, q;
+  for(f=g.f0;f<g.f1;f++){ o=f*12; q=0; for(k=0;k<12;k++) q+=A.chroma[o+k]*A.chroma[o+k]; if(q<=1e-9) continue; q=Math.sqrt(q); for(k=0;k<12;k++){ c[k]+=A.chroma[o+k]/q; b[k]+=A.bass[o+k]; } n++; }
+  var name=nm[r]+(t.minor?'m':'');
+  if(!n) return name;
+  var third=(r+(t.minor?3:4))%12, fifth=(r+7)%12, tone=(c[r]+c[third]+c[fifth])/3/n||1;
+  var m7=c[(r+10)%12]/n/tone, M7=c[(r+11)%12]/n/tone, six=c[(r+9)%12]/n/tone;
+  /* extensões seguem o costume do campo harmônico: IV com 7M, V com 6, ii/iii/vi com 7; o I fica simples */
+  var deg=(r-rm+12)%12;
+  if(t.minor){ if((deg===2||deg===4||deg===9)&&m7>=.8&&m7>M7) name+='7'; }
+  else if(deg===5){ if(M7>=.6&&M7>m7) name+='7M'; }
+  else if(deg===7){ if(six>=.7&&six>M7) name+='6'; else if(m7>=.9&&m7>M7*1.3) name+='7'; }
+  var bs=0, bt=-1; for(k=0;k<12;k++){ b[k]/=n; bs+=b[k]; if(b[k]>(bt<0?0:b[bt])) bt=k; }
+  if(bs>0&&bt>=0&&bt!==r&&(bt===third||bt===fifth)&&b[bt]/bs>=.5&&b[r]/bs<=.25) name+='/'+nm[bt];
+  return name;
+}
 var CH={list:null,auto:false};
+/* tela da cifra: acordes tocáveis (corrigir um acorde errado) e resumo do que mais se repete */
+function topProgressions(){
+  var L=CH.list.map(function(g){ return g.name; }), cnt={}, i, k, key, res=[];
+  for(i=0;i+4<=L.length;i++){ key=L.slice(i,i+4).join(' '); if(L[i]===L[i+1]&&L[i]===L[i+2]&&L[i]===L[i+3]) continue; cnt[key]=(cnt[key]||0)+1; }
+  Object.keys(cnt).sort(function(a,b){ return cnt[b]-cnt[a]; }).forEach(function(k2){ if(cnt[k2]>=2&&res.length<2&&!res.some(function(r){ return r.seq.split(' ').filter(function(x){ return k2.split(' ').indexOf(x)>=0; }).length===4; })) res.push({seq:k2,cnt:cnt[k2]}); });
+  return res;
+}
+function renderChords(){
+  var box=$('m-chords-pre'), i, j, row, line, t, bt, L=CH.list, edited=false;
+  box.innerHTML='';
+  for(i=0;i<L.length;i+=4){
+    line=document.createElement('div'); line.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:6px';
+    t=document.createElement('span'); t.textContent=fmt(L[i].from); t.style.cssText='width:44px;opacity:.6;font-size:.8rem'; line.appendChild(t);
+    for(j=i;j<Math.min(L.length,i+4);j++){
+      (function(ix){
+        bt=document.createElement('button'); bt.type='button'; bt.textContent=L[ix].name; bt.title='Tocar para corrigir';
+        var ed=L[ix].name!==L[ix].base; if(ed) edited=true;
+        bt.style.cssText='min-width:64px;padding:6px 10px;border-radius:8px;border:1px solid '+(ed?'#d97706':'rgba(120,130,150,.45)')+';background:'+(ed?'rgba(217,119,6,.12)':'transparent')+';font:inherit;font-weight:700;color:inherit;cursor:pointer';
+        bt.addEventListener('click',function(){
+          var inp=document.createElement('input'); inp.value=L[ix].name; inp.maxLength=12; inp.setAttribute('aria-label','Corrigir acorde'); inp.style.cssText='width:80px;padding:6px 8px;border-radius:8px;border:2px solid #217059;font:inherit;font-weight:700;color:#111;background:#fff';
+          bt.replaceWith(inp); inp.focus(); inp.select();
+          var done=false; function fin(ok){ if(done) return; done=true; var v=inp.value.trim().replace(/\s+/g,''); if(ok&&v&&/^[A-Ga-g][#b♯♭]?[^\s]*$/.test(v)){ L[ix].name=v.charAt(0).toUpperCase()+v.slice(1); } renderChords(); }
+          inp.addEventListener('keydown',function(e){ if(e.key==='Enter') fin(true); else if(e.key==='Escape') fin(false); });
+          inp.addEventListener('blur',function(){ fin(true); });
+        });
+        line.appendChild(bt);
+      })(j);
+    }
+    box.appendChild(line);
+  }
+  var tp=topProgressions(); $('m-chords-sum').innerHTML=tp.length?'<b>O que mais se repete:</b> '+tp.map(function(r){ return '<span style="font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700">'+r.seq.replace(/&/g,'&amp;')+'</span> (×'+r.cnt+')'; }).join(' &nbsp;·&nbsp; '):'';
+  $('b-chords-reset').hidden=!edited;
+}
+
 function chordsText(withTimes){
   var L=CH.list, lines=[], i, j, row;
   for(i=0;i<L.length;i+=4){ row=[]; for(j=i;j<Math.min(L.length,i+4);j++) row.push(L[j].name); lines.push((withTimes?fmt(L[i].from)+'  ':'')+row.map(function(x){ return (x+'      ').slice(0,7); }).join('').replace(/\s+$/,'')); }
@@ -2254,11 +2310,12 @@ function runChords(){
     if(!A){ setStatus('Não consegui identificar acordes nessa música (pouco conteúdo musical).',true); return; }
     CH.list=detectChords(A,mKey());
     if(!CH.list.length){ setStatus('Não consegui identificar acordes nessa música.',true); return; }
-    $('m-chords-pre').textContent=chordsText(true); $('m-chords-out').hidden=false; b.textContent='Cifrar de novo';
+    renderChords(); $('m-chords-out').hidden=false; b.textContent='Cifrar de novo';
     setStatus('Cifra pronta. Confira de ouvido: os acordes são uma estimativa.'); tdvEvent('tdv_chords');
   }).catch(function(){ setProgress(null); setStatus('Algo deu errado ao cifrar. Tente de novo.',true); }).then(function(){ b.disabled=false; setBusy(false); });
 }
 $('b-chords').addEventListener('click',runChords);
+$('b-chords-reset').addEventListener('click',function(){ CH.list.forEach(function(g){ g.name=g.base; }); renderChords(); });
 $('b-chords-copy').addEventListener('click',function(){ var t=chordsText(true); (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ setStatus('Cifra copiada.'); },function(){ setStatus('Não consegui copiar. Selecione o texto e copie.',true); }); });
 $('b-chords-cifra').addEventListener('click',function(){ if(!CH.list) return; var k=mKey(); $('c-in').value=chordsText(false); $('c-orig').value=k.t+'-'+(k.minor?1:0); $('c-dest').value=String(mod12(P.semis)); $('c-title').value=(M.name||'').replace(/\.[^.]+$/,'').slice(0,120); C.sig=null; renderCifra(); go('cifra'); $('c-in').focus(); });
 
