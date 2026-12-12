@@ -499,6 +499,7 @@ body[data-view=home] .pv-hero,body[data-view=home] .pv-hero.tdv-video-ready{disp
 @media(max-width:800px){.pv-range-demo{grid-template-columns:minmax(0,1fr);gap:20px}.pv-range-example .piano{height:90px}}
 </style>
 <style id="tdv-org">
+.pv-hero h1{font-size:clamp(2.2rem,4.4vw,3.8rem)!important;line-height:1.05!important;letter-spacing:-.04em!important}@media(max-width:639px){.pv-hero h1{font-size:2.3rem!important}}
 /* Organização v2: cabeçalho, cartões do estúdio e cores padronizadas (mesma saturação e brilho, só muda o tom) */
 .tdv-h>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;min-height:60px;height:auto!important;padding-block:8px}
 .tdv-brand{display:flex;align-items:center;gap:10px;flex:none;white-space:nowrap;font-family:"Instrument Serif",Georgia,serif;font-size:1.6rem;line-height:1;color:#fff}
@@ -551,7 +552,7 @@ body:not([data-view=home]) .tool[data-v=cifrar]{display:none!important}
 
 <main class="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 sm:gap-8 sm:py-10">
 
-  <section data-home class="pv-hero pv-band"><video class="tdv-banner-video" id="tdv-banner-video" src="banner-tomdavoz-20261127.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><div><span class="pv-kicker">TECNOLOGIA PARA A SUA MÚSICA</span><h1>Sua música.<br><span>Seu tom.</span></h1><p>Descubra como sua voz soa, encontre a tonalidade de uma música e transforme batidas em exercícios. Tudo em um só lugar.</p><a href="#voz" class="pv-cta">Começar pela minha voz →</a><small>100 créditos grátis todo mês.</small></div></section>
+  <section data-home class="pv-hero pv-band"><video class="tdv-banner-video" id="tdv-banner-video" src="banner-tomdavoz-20261127.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><div><span class="pv-kicker">TECNOLOGIA PARA A SUA MÚSICA</span><h1>Descubra em que tom cantar e <span>ajuste qualquer música à sua voz</span></h1><p>Descubra como sua voz soa, encontre a tonalidade de uma música e transforme batidas em exercícios. Tudo em um só lugar.</p><a href="#voz" class="pv-cta">Começar pela minha voz →</a><small>100 créditos grátis todo mês.</small></div></section>
   <h1 data-tool class="sr-only">Tom da Voz</h1>
 
   <div data-home class="pv-intro"><span class="pv-kicker">FERRAMENTAS</span><h2>Seu estúdio musical</h2><p>Análises com créditos e ferramentas gratuitas, no seu ritmo.</p></div>
@@ -743,6 +744,7 @@ body:not([data-view=home]) .tool[data-v=cifrar]{display:none!important}
         <div><button type="button" id="b-chords" class="btn btn-p">Cifrar esta música</button></div>
         <div id="m-chords-out" class="flex flex-col gap-3" hidden>
           <div id="m-chords-sum" class="text-sm"></div>
+          <div id="m-chords-capo" class="rounded-lg border border-border p-3 text-sm" hidden></div>
           <div id="m-chords-pre" class="flex flex-col gap-1.5" style="font-family:ui-monospace,Menlo,Consolas,monospace"></div>
           <p class="text-xs text-muted-foreground">Toque em um acorde para corrigir. Reconhece sétima maior (7M), sétima, sexta e baixo trocado (barra) quando a evidência é clara.</p>
           <div class="flex flex-wrap items-center gap-2">
@@ -1998,9 +2000,10 @@ function renderKey(){
   $('k-conf').textContent=K.example?'':(K.osc?'Áudio com muitas oscilações na voz (a nota varia entre semitons vizinhos). Mostramos só os 2 tons mais prováveis. Para uma resposta mais certa, cante de novo com as notas mais firmes.':(lvl==='baixa'?qualityHint(res.quality):'Confiança '+lvl));
   var box=$('cands'), chips=$('chips'); chips.textContent=''; box.hidden=K.opts.length<2;
   if(K.opts.length>1){
-    $('cands-msg').textContent=K.osc?'Os 2 tons mais prováveis. Toque no piano e escolha o que soa melhor:':lvl==='alta'?'Tons que usam as mesmas notas. Toque no piano e escolha o que soa melhor:':'Outros tons que também combinam com a sua voz. Toque no piano e escolha o que soa melhor:';
+    $('cands-msg').textContent='Outras opções:';
     K.opts.forEach(function(o,i){
-      var b=el('button','chip',keyShort(o.t,o.minor)+' · '+keyPT(o.t,o.minor)+(o.minor?'':' (relativo '+keyShort((o.t+9)%12,true)+')')); b.type='button'; b.setAttribute('aria-pressed',i===K.sel);
+      var b=el('button','chip',keyShort(o.t,o.minor)+(i===K.sel?' · '+keyPT(o.t,o.minor):'')); b.type='button'; b.setAttribute('aria-pressed',i===K.sel);
+      if(i!==K.sel){ b.style.fontSize='.8rem'; b.style.opacity='.85'; b.style.padding='4px 10px'; }
       b.addEventListener('click',function(){ K.sel=i; renderKey(); playKey(o.t,o.minor); }); chips.appendChild(b);
     });
   }
@@ -2184,13 +2187,14 @@ function semisText(n){ return n===0?'Sem alteração':(n>0?'+':'−')+Math.abs(n
 function renderMusic(){
   var r=M.res, k=mKey(); $('r-music').hidden=false; $('m-file').textContent=M.name;
   $('m-big').textContent=keyShort(k.t,k.minor); $('m-pt').textContent=keyPT(k.t,k.minor);
-  $('m-conf').textContent=r.level==='baixa'?'Veja abaixo outros tons que também combinam com a música.':'Confiança '+r.level;
+  $('m-conf').textContent=r.level==='baixa'?'':'Confiança '+r.level;
   $('m-where').textContent=(r.changes.length?'Tom do trecho principal, de ':'Analisei a parte central, de ')+fmt(r.from)+' a '+fmt(r.to)+' (a música dura '+fmt(r.dur)+')'+(r.changes.length?'. A música muda de tom, veja abaixo':'')+(Math.abs(r.tuning)>=15?'. A gravação está '+Math.abs(Math.round(r.tuning))+' centésimos de semitom '+(r.tuning>0?'acima':'abaixo')+' do afinado.':'.');
   var box=$('m-cands'), chips=$('m-chips'); chips.textContent=''; box.hidden=r.opts.length<2;
   if(r.opts.length>1){
-    $('m-cands-msg').textContent=r.level==='alta'?'Tons que usam as mesmas notas. Toque em cada um no piano e escolha o que soa certo com a música:':'Outros tons que também combinam com a música. Toque no piano, compare com a música e escolha o que soa melhor:';
+    $('m-cands-msg').textContent='Outras opções:';
     r.opts.forEach(function(o,i){
-      var b=el('button','chip',keyShort(o.t,o.minor)+' · '+keyPT(o.t,o.minor)); b.type='button'; b.setAttribute('aria-pressed',i===M.sel);
+      var b=el('button','chip',keyShort(o.t,o.minor)+(i===M.sel?' · '+keyPT(o.t,o.minor):'')); b.type='button'; b.setAttribute('aria-pressed',i===M.sel);
+      if(i!==M.sel){ b.style.fontSize='.8rem'; b.style.opacity='.85'; b.style.padding='4px 10px'; }
       b.addEventListener('click',function(){ M.sel=i; renderMusic(); playKey(o.t,o.minor); }); chips.appendChild(b);
     });
   }
@@ -2295,9 +2299,41 @@ function renderChords(){
     box.appendChild(line);
   }
   var tp=topProgressions(); $('m-chords-sum').innerHTML=tp.length?'<b>O que mais se repete:</b> '+tp.map(function(r){ return '<span style="font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700">'+r.seq.replace(/&/g,'&amp;')+'</span> (×'+r.cnt+')'; }).join(' &nbsp;·&nbsp; '):'';
-  $('b-chords-reset').hidden=!edited;
+  $('b-chords-reset').hidden=!edited; renderCapo();
 }
 
+var EASY_MAJ=['C','D','E','G','A'], EASY_MIN=['A','D','E'];
+function capoPlan(){
+  var L=CH.list, out=[], c, i, sc, p, mn;
+  for(c=0;c<=7;c++){
+    sc=0;
+    for(i=0;i<L.length;i++){ p=parseChord(shiftChord(L[i].name,-c,false)); if(!p) continue; mn=/^m(?!aj)/.test(p.rest); if((mn?EASY_MIN:EASY_MAJ).indexOf(p.root)>=0) sc++; }
+    out.push({fret:c,sc:sc,pct:Math.round(sc/L.length*100),adj:sc-L.length*(c>4?.03*c:.012*c)});
+  }
+  var best=out[0]; out.forEach(function(o){ if(o.adj>best.adj) best=o; });
+  var alt=null; out.forEach(function(o){ if(o.fret>=1&&o.fret<=5&&(!alt||o.adj>alt.adj)) alt=o; });
+  return {best:best,zero:out[0],alt:alt};
+}
+function capoText(fret){
+  var L=CH.list, lines=[], i, j, row;
+  for(i=0;i<L.length;i+=4){ row=[]; for(j=i;j<Math.min(L.length,i+4);j++) row.push(shiftChord(L[j].name,-fret,false)); lines.push(row.map(function(x){ return (x+'      ').slice(0,7); }).join('').replace(/\s+$/,'')); }
+  return lines.join('\n');
+}
+function renderCapo(){
+  var box=$('m-chords-capo'), pl=(CH.list&&CH.list.length)?capoPlan():null, k=mKey(); box.textContent='';
+  if(!pl){ box.hidden=true; return; }
+  box.hidden=false;
+  var o=(pl.best.fret===0&&pl.alt)?pl.alt:pl.best, shape=keyShort(mod12(k.t-o.fret),k.minor);
+  if(pl.best.fret===0) box.appendChild(el('p',null,'Sem capotraste, '+pl.zero.pct+'% dos acordes têm forma aberta e fácil. Veja abaixo a versão com capotraste, como aparece em muitas cifras.'));
+  if(o.fret===0){ return; }
+  box.appendChild(el('p','font-semibold'+(pl.best.fret===0?' mt-2':''),'Versão com capotraste na casa '+o.fret));
+  box.appendChild(el('p','mt-1','Toque em '+shape+' com capotraste na casa '+o.fret+' e o som sai em '+keyShort(k.t,k.minor)+' ('+o.pct+'% dos acordes em formas abertas).'));
+  var pre=el('pre','mt-2 text-sm',capoText(o.fret)); pre.style.cssText='font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;white-space:pre-wrap;margin-top:8px';
+  box.appendChild(pre);
+  var cb=el('button','btn btn-o h-9 px-3 mt-2','Copiar versão com capotraste'); cb.type='button';
+  cb.addEventListener('click',function(){ var t='Capotraste na casa '+o.fret+'\n'+capoText(o.fret); (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ setStatus('Cifra com capotraste copiada.'); },function(){ setStatus('Não consegui copiar. Selecione o texto e copie.',true); }); });
+  box.appendChild(cb);
+}
 function chordsText(withTimes){
   var L=CH.list, lines=[], i, j, row;
   for(i=0;i<L.length;i+=4){ row=[]; for(j=i;j<Math.min(L.length,i+4);j++) row.push(L[j].name); lines.push((withTimes?fmt(L[i].from)+'  ':'')+row.map(function(x){ return (x+'      ').slice(0,7); }).join('').replace(/\s+$/,'')); }
@@ -3339,6 +3375,7 @@ var LEGAL={
  '<ul>'+
    '<li><b>Estimativa do tom e alcance da voz:</b> Análise da frequência e das notas produzidas pelo usuário para identificar sua tessitura vocal e extensão estimada;</li>'+
    '<li><b>Análise do tom de músicas:</b> Identificação estimada do tom de arquivos de áudio para fins de prática musical;</li>'+
+   '<li><b>Cifra estimada da música:</b> Sugestão automática de acordes a partir do áudio, que pode conter erros e deve ser conferida de ouvido;</li>'+
    '<li><b>Ajuste e transposição de tonalidade:</b> Ferramentas de manipulação de áudio diretamente no navegador para adequar músicas à tonalidade mais confortável para a extensão vocal do usuário;</li>'+
    '<li><b>Tom ideal, cifra transposta e relatório:</b> Sugestão de tom a partir da extensão vocal estimada, transposição de cifras coladas pelo usuário (processada no navegador) e relatório em PDF gerado no navegador;</li>'+
    '<li><b>Download e repertório:</b> Geração, no navegador, de uma cópia da música com o tom alterado, e repertório de músicas salvas pelo usuário em sua conta.</li>'+
@@ -3365,7 +3402,7 @@ var LEGAL={
  '<p>O Tom da Voz reserva-se o direito de suspender ou cancelar o acesso de qualquer conta que viole estas regras, sem aviso prévio.</p>'+
 
  '<h3>6. Isenção de garantias e limitação de responsabilidade</h3>'+
- '<p>O serviço é disponibilizado de forma gratuita, na modalidade "como está" (as is) e "conforme disponível" (as available), sem garantias implícitas de funcionamento ininterrupto, livre de erros ou falhas de sistema.</p>'+
+ '<p>O serviço é disponibilizado, na parte gratuita e na paga, na modalidade "como está" (as is) e "conforme disponível" (as available), sem garantias implícitas de funcionamento ininterrupto, livre de erros ou falhas de sistema.</p>'+
  '<p>Na máxima extensão permitida pela legislação aplicável, o Tom da Voz e seus desenvolvedores não serão responsáveis por quaisquer danos diretos, indiretos, incidentais ou consequentes decorrentes do uso ou da incapacidade de uso da plataforma.</p>'+
 
  '<h3>7. Anúncios e monetização</h3>'+
@@ -3395,6 +3432,7 @@ var LEGAL={
  '<p>Coletamos apenas os dados estritamente necessários para o funcionamento e a segurança da plataforma:</p>'+
  '<ul>'+
    '<li><b>Dados de Cadastro e Conta:</b> Nome e e-mail (via autenticação Google ou informado diretamente), além de um identificador único de conta.</li>'+
+   '<li><b>Dados de Compra:</b> Pedidos de créditos e assinatura (pacote, valor, situação e data) e os identificadores da cobrança no Asaas. O CPF ou CNPJ pedido no pagamento é enviado somente ao Asaas e não é guardado por nós; os dados do cartão são tratados pelo Asaas e não passam pelo Tom da Voz.</li>'+
    '<li><b>Controle de Créditos:</b> Saldo atual de créditos mensais e registros do tipo e data das análises.</li>'+
    '<li><b>Histórico de Utilização:</b> Título e resumo simplificado dos testes realizados (ex.: "Tom: G, confiança alta"), limitado a até 100 itens.</li>'+
    '<li><b>Repertório:</b> Nome da música, tom original e tom escolhido para cantar, salvos por você, limitados a 200 itens e apagáveis a qualquer momento. As cifras coladas na ferramenta de transposição não são enviadas nem guardadas.</li>'+
@@ -3407,7 +3445,8 @@ var LEGAL={
 
  '<h3>4. Bases legais para o tratamento de dados (LGPD)</h3>'+
  '<ul>'+
-   '<li><b>Execução de Contrato (Art. 7º, V da LGPD):</b> Necessário para criar/manter a conta, gerenciar os créditos e guardar o histórico solicitado.</li>'+
+   '<li><b>Execução de Contrato (Art. 7º, V da LGPD):</b> Necessário para criar/manter a conta, gerenciar os créditos e guardar o histórico solicitado, incluindo a compra de créditos e a assinatura.</li>'+
+   '<li><b>Obrigação Legal (Art. 7º, II da LGPD):</b> Guarda dos registros de compras pelo prazo exigido pela legislação fiscal e do consumidor.</li>'+
    '<li><b>Legítimo Interesse (Art. 7º, IX da LGPD):</b> Aplicado à segurança do site e prevenção de abusos técnicos.</li>'+
    '<li><b>Consentimento (Art. 7º, I da LGPD):</b> Utilizado para a análise opcional de visitas e para cookies publicitários, envio de dados ao Google para publicidade e personalização de anúncios, revogável a qualquer momento.</li>'+
  '</ul>'+
@@ -3416,12 +3455,13 @@ var LEGAL={
  '<p>Compartilhamos dados exclusivamente com provedores de infraestrutura essenciais:</p>'+
  '<ul>'+
    '<li><b>Supabase:</b> Autenticação de usuários e banco de dados operacional.</li>'+
+   '<li><b>Asaas:</b> Processamento dos pagamentos (cartão de crédito, débito e boleto) e da assinatura.</li>'+
    '<li><b>Google (Google Cloud e Google AdSense):</b> Login federado e exibições publicitárias.</li>'+
  '</ul>'+
  '<p>Esses parceiros seguem padrões rigorosos de segurança e salvaguardas para transferência internacional de dados previstas na LGPD.</p>'+
 
  '<h3>6. Prazo de retenção e exclusão</h3>'+
- '<p>Os dados são mantidos enquanto a conta estiver ativa. O usuário pode apagar o histórico de testes ou excluir integralmente a sua conta nas configurações do site a qualquer momento, o que remove o perfil, saldos e histórico de forma definitiva.</p>'+
+ '<p>Os dados são mantidos enquanto a conta estiver ativa. O usuário pode apagar o histórico de testes ou excluir integralmente a sua conta nas configurações do site a qualquer momento, o que remove o perfil, saldos e histórico de forma definitiva. Registros de compras podem ser mantidos pelo prazo exigido por lei, e o Asaas guarda os dados do pagamento conforme a política dele.</p>'+
 
  '<h3>7. Seus direitos (Art. 18 da LGPD)</h3>'+
  '<p>Você tem o direito de confirmar a existência de tratamento, acessar, corrigir, anonimizar, pedir portabilidade ou solicitar a eliminação dos seus dados pessoais. Para exercer esses direitos, escreva para <b>{{EMAIL}}</b>. Você também pode apresentar petições à Autoridade Nacional de Proteção de Dados (ANPD).</p>'+
@@ -3439,7 +3479,7 @@ var LEGAL={
  '<p><b>E-mail para dúvidas, suporte e LGPD:</b> {{EMAIL}}</p>'}
 };
 
-var PAY_TERMS='<h3>9. Compra de créditos e assinatura</h3><p>O Tom da Voz oferece, de forma opcional, a compra de créditos adicionais e uma assinatura mensal. O serviço é prestado por <b>{{RAZAO_SOCIAL}}</b>, inscrita no CNPJ sob o nº <b>{{CNPJ}}</b>, com sede em Brasília/DF. Contato: {{EMAIL}}.</p><p><b>Preços e pagamento.</b> Os valores aparecem na tela antes da compra, em reais. O pagamento é processado pelo Asaas, por cartão de crédito, cartão de débito ou boleto, conforme disponível, e o Tom da Voz não recebe nem guarda os dados do seu cartão. O meio de pagamento pode exigir o seu CPF ou CNPJ.</p><p><b>Créditos comprados.</b> São somados ao seu saldo depois da confirmação do pagamento (em geral em poucos minutos), não expiram enquanto a conta existir, são usados somente depois dos créditos gratuitos do mês e não podem ser transferidos nem convertidos em dinheiro. Se a conta for excluída, os créditos restantes são perdidos.</p><p><b>Assinatura.</b> A assinatura mensal é cobrada no cartão de crédito, todo mês, de forma recorrente, e adiciona 500 créditos a cada cobrança confirmada. Você pode cancelar a qualquer momento no próprio site, em Comprar créditos &gt; Cancelar assinatura. O cancelamento impede novas cobranças e os créditos já adicionados permanecem na conta.</p><p><b>Direito de arrependimento e reembolso.</b> Em até 7 (sete) dias corridos da compra você pode desistir e receber de volta o valor pago, conforme o art. 49 do Código de Defesa do Consumidor; os créditos já utilizados serão descontados do valor devolvido, proporcionalmente. Para pedir, escreva para {{EMAIL}} a partir do e-mail da conta, informando a data da compra. O reembolso é feito pelo mesmo meio de pagamento.</p><p><b>Prevalência.</b> Quando houver compra de créditos ou assinatura, esta cláusula 9 prevalece sobre as cláusulas 3 e 6 no que se refere aos créditos comprados e à cobrança; os 100 créditos gratuitos mensais continuam gratuitos e renovam no dia 1º.</p><p><b>Falhas.</b> Se uma análise falhar, os créditos usados nela são devolvidos. Se o pagamento foi confirmado e os créditos não aparecerem, escreva para o contato acima.</p>';
+var PAY_TERMS='<h3>9. Compra de créditos e assinatura</h3><p>O Tom da Voz oferece, de forma opcional, a compra de créditos adicionais e uma assinatura mensal. O serviço é prestado por <b>{{RAZAO_SOCIAL}}</b>, inscrita no CNPJ sob o nº <b>{{CNPJ}}</b>, com sede em Brasília/DF. Contato: {{EMAIL}}.</p><p><b>Preços e pagamento.</b> Os valores aparecem na tela antes da compra, em reais. O pagamento é processado pelo Asaas, por cartão de crédito, cartão de débito ou boleto, conforme disponível, e o Tom da Voz não recebe nem guarda os dados do seu cartão. O meio de pagamento exige o seu CPF ou CNPJ, que é enviado somente ao Asaas para emitir a cobrança e não fica guardado no Tom da Voz. Boletos e cobranças não pagos expiram e são cancelados, e os créditos de um boleto só entram depois da compensação.</p><p><b>Créditos comprados.</b> São somados ao seu saldo depois da confirmação do pagamento (em geral em poucos minutos), não expiram enquanto a conta existir, são usados somente depois dos créditos gratuitos do mês e não podem ser transferidos nem convertidos em dinheiro. Se a conta for excluída, os créditos restantes são perdidos.</p><p><b>Assinatura.</b> A assinatura mensal é cobrada no cartão de crédito, todo mês, de forma recorrente, e adiciona 500 créditos a cada cobrança confirmada. Você pode cancelar a qualquer momento no próprio site, em Comprar créditos &gt; Cancelar assinatura. O cancelamento impede novas cobranças e os créditos já adicionados permanecem na conta.</p><p><b>Direito de arrependimento e reembolso.</b> Em até 7 (sete) dias corridos da compra você pode desistir e receber de volta o valor pago, conforme o art. 49 do Código de Defesa do Consumidor; os créditos já utilizados serão descontados do valor devolvido, proporcionalmente. Para pedir, escreva para {{EMAIL}} a partir do e-mail da conta, informando a data da compra. O reembolso é feito pelo mesmo meio de pagamento.</p><p><b>Prevalência.</b> Quando houver compra de créditos ou assinatura, esta cláusula 9 prevalece sobre as cláusulas 3 e 6 no que se refere aos créditos comprados e à cobrança; os 100 créditos gratuitos mensais continuam gratuitos e renovam no dia 1º.</p><p><b>Falhas.</b> Se uma análise falhar, os créditos usados nela são devolvidos. Se o pagamento foi confirmado e os créditos não aparecerem, escreva para o contato acima.</p>';
 if(CFG.PAYMENTS_ENABLED){ LEGAL.termos.h+=PAY_TERMS; }
 
 function openLegal(k){ var d=LEGAL[k]; if(!d) return; $('legal-h').textContent=d.t; $('legal-body').innerHTML=legalVars(d.h); if(!$('dlg-legal').open) $('dlg-legal').showModal(); }
