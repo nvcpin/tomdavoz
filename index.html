@@ -516,6 +516,16 @@ body[data-view=home] #tools{grid-template-columns:repeat(3,minmax(0,1fr));grid-a
 @media(max-width:1023px){body[data-view=home] #tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:639px){body[data-view=home] #tools{grid-template-columns:minmax(0,1fr)}}
 body[data-view=home] #tools .tool{grid-column:auto!important;min-height:0!important;padding:22px;gap:12px;background:#fff;border:1px solid hsl(var(--c)/.28);border-top:4px solid hsl(var(--c));border-radius:16px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+body[data-view=home] #tools .tool:nth-child(n){grid-column:auto!important}
+#b-rt-rec{min-height:48px}
+#b-rt-rec.rec{background:#dc2626;border-color:#dc2626;color:#fff;font-weight:700}
+#rt-live{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #fecaca;background:#fef2f2;border-radius:14px}
+#rt-live[hidden]{display:none}
+#rt-live i{width:12px;height:12px;border-radius:50%;background:#dc2626;flex:none;animation:rtp 1s infinite}
+@keyframes rtp{50%{opacity:.25}}
+#rt-live b{font-variant-numeric:tabular-nums;color:#991b1b;min-width:3.2em}
+#rt-live canvas{flex:1;min-width:0;height:44px}
+body.rt-recording #v-ritmo label:has(#file-ritmo){opacity:.45;pointer-events:none}
 body[data-view=home] #tools .tool:hover{background:hsl(var(--c)/.05);border-color:hsl(var(--c)/.6);transform:translateY(-2px)}
 body[data-view=home] #tools .tool .ti{width:54px;height:54px;border-radius:15px;background:hsl(var(--c)/.13);color:hsl(var(--c))}
 body[data-view=home] #tools .tool b{font-size:1.25rem;color:#1d2a3a}
@@ -866,6 +876,7 @@ body:not([data-view=home]) .tool[data-v=cifrar]{display:none!important}
       </div>
       <label class="btn btn-p relative w-full sm:w-auto sm:self-start sm:px-8">Enviar um áudio<input id="file-ritmo" type="file" accept="audio/*,video/mp4,video/quicktime,video/webm,.mp3,.m4a,.wav,.ogg,.flac,.mp4,.mov,.webm" class="absolute inset-0 h-full w-full cursor-pointer opacity-0"></label>
       <button type="button" id="b-rt-rec" class="btn btn-o w-full sm:w-auto sm:self-start sm:px-8">Gravar agora (até 40 s)</button>
+      <div id="rt-live" hidden role="status"><i></i><b id="rt-time">0:00</b><canvas id="rt-wave" aria-label="Nível do som que está sendo gravado"></canvas></div>
       <ul class="flex flex-col gap-1.5 text-sm text-muted-foreground">
         <li>Formatos: MP3, M4A, WAV, OGG, FLAC, MP4, MOV e WebM (até 150 MB).</li>
         <li>O site analisa o trecho mais forte, de até 40 segundos.</li>
@@ -3257,7 +3268,24 @@ function analyzeRitmoFile(file){
     },function(){ setProgress(null); setStatus('Não consegui ler esse arquivo ('+(file.type||'tipo desconhecido')+', '+Math.round(file.size/1024)+' KB). Nada foi descontado. Use o botão Gravar agora ou envie MP3, M4A, WAV ou OGG.',true); });
   }).catch(function(){ setProgress(null); setStatus('Algo deu errado na análise. Nada foi descontado.',true); }).then(function(){ setBusy(false); });
 }
-var rtRec=null;
+var rtRec=null, rtRaf=0, rtCtx=null;
+function rtLive(on,st){
+  var box=$('rt-live'), cv=$('rt-wave'); box.hidden=!on; document.body.classList.toggle('rt-recording',on); $('b-rt-rec').classList.toggle('rec',on);
+  cancelAnimationFrame(rtRaf); if(rtCtx){ try{ rtCtx.close(); }catch(e){} rtCtx=null; }
+  if(!on||!st) return;
+  var AC=window.AudioContext||window.webkitAudioContext, an, buf, bars=[], t0=Date.now(), g=cv.getContext('2d');
+  try{ rtCtx=new AC(); an=rtCtx.createAnalyser(); an.fftSize=512; rtCtx.createMediaStreamSource(st).connect(an); buf=new Float32Array(an.fftSize); }catch(e){ return; }
+  (function loop(){
+    var w=cv.clientWidth, h=cv.clientHeight, d=window.devicePixelRatio||1, i, r=0, sec=Math.floor((Date.now()-t0)/1000);
+    if(cv.width!==Math.round(w*d)){ cv.width=Math.round(w*d); cv.height=Math.round(h*d); }
+    an.getFloatTimeDomainData(buf); for(i=0;i<buf.length;i++) r+=buf[i]*buf[i]; r=Math.sqrt(r/buf.length);
+    bars.push(Math.min(1,r*6)); var n=Math.floor(w/5); if(bars.length>n) bars.shift();
+    g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,w,h); g.fillStyle='#dc2626';
+    for(i=0;i<bars.length;i++){ var bh=Math.max(2,bars[i]*h); g.fillRect(w-(bars.length-i)*5,(h-bh)/2,3,bh); }
+    $('rt-time').textContent=Math.floor(sec/60)+':'+('0'+sec%60).slice(-2);
+    rtRaf=requestAnimationFrame(loop);
+  })();
+}
 $('b-rt-rec').addEventListener('click',function(){
   var btn=$('b-rt-rec');
   if(rtRec){ rtRec.stop(); return; }
@@ -3268,12 +3296,12 @@ $('b-rt-rec').addEventListener('click',function(){
     var mr=mt?new MediaRecorder(st,{mimeType:mt}):new MediaRecorder(st);
     mr.ondataavailable=function(e){ if(e.data&&e.data.size) chunks.push(e.data); };
     mr.onstop=function(){
-      clearTimeout(tm); st.getTracks().forEach(function(t){ t.stop(); }); rtRec=null; btn.textContent='Gravar agora (até 40 s)';
+      clearTimeout(tm); rtLive(false); st.getTracks().forEach(function(t){ t.stop(); }); rtRec=null; btn.textContent='Gravar agora (até 40 s)';
       var type=mr.mimeType||mt||'audio/webm', ext=/mp4/.test(type)?'m4a':/ogg/.test(type)?'ogg':'webm';
       if(!chunks.length){ setStatus('Não captei áudio. Tente de novo.',true); return; }
       analyzeRitmoFile(new File([new Blob(chunks,{type:type})],'gravacao.'+ext,{type:type}));
     };
-    rtRec=mr; mr.start(); btn.textContent='Parar e analisar'; setStatus('Gravando... bata palmas ou toque a batida.');
+    rtRec=mr; mr.start(); btn.textContent='Parar e analisar'; rtLive(true,st); setStatus('Gravando... bata palmas ou toque a batida.');
     tm=setTimeout(function(){ if(rtRec) rtRec.stop(); },40000);
   }).catch(function(){ setStatus('Não consegui acessar o microfone. Libere a permissão do navegador para este site.',true); });
 });
