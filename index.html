@@ -2932,6 +2932,23 @@ function ritSeparate(pk,Sp,T,K){
   }
   pk.kick=kk.filter(function(_,x){ return !dropK[x]; }); pk.snare=ss.filter(function(_,x){ return !dropS[x]; });
 }
+/* limpa vazamentos: tira batidas fracas perto das fortes e acaba com a linha duplicada de chimbal quando é o mesmo golpe da caixa (palmas) */
+function ritCleanup(pk){
+  var n, v, i, mt, arr;
+  for(n in pk){
+    arr=pk[n]; if(arr.length<8) continue;
+    v=arr.map(function(x){ return x.raw; }).sort(function(a,b){ return b-a; });
+    mt=v[Math.floor(v.length/4)];
+    pk[n]=arr.filter(function(x){ return x.raw>=(n==='hat'?.4:.65)*mt; });
+  }
+  if(pk.snare.length>=8&&pk.kick.length){
+    var sv=pk.snare.map(function(x){ return x.raw; }).sort(function(a,b){ return b-a; }), sm=sv[Math.floor(sv.length/4)];
+    pk.snare=pk.snare.filter(function(x){ return x.raw>=.75*sm||!pk.kick.some(function(k){ return Math.abs(k.t-x.t)<=2; }); });
+  }
+  function near(a,b){ var j, c=0, k; for(j=0;j<a.length;j++){ for(k=0;k<b.length;k++){ if(Math.abs(a[j].t-b[k].t)<=2){ c++; break; } } } return a.length?c/a.length:0; }
+  if(pk.hat.length&&pk.snare.length&&near(pk.hat,pk.snare)>=.85&&pk.hat.length<=pk.snare.length*1.3) pk.hat=[];
+  return pk;
+}
 function ritEnvelope(fl,p95s,T){
   var w={kick:1,snare:1,hat:.6}, env=new Float32Array(T), t, n, v, m, i, a, b, mean, pre=new Float64Array(T+1);
   for(t=0;t<T;t++){ v=0; for(n in fl) if(p95s[n]>0) v+=w[n]*fl[n][t]/p95s[n]; env[t]=v; pre[t+1]=pre[t]+v; }
@@ -3071,10 +3088,11 @@ async function rhythmAnalyze(x,hook){
   if(sp.T<200) return null;
   var Sp=await ritPercussive(sp,h), fl={}, pk={}, p95s={}, i, name, r;
   for(i=0;i<RIT_NAMES.length;i++){ name=RIT_NAMES[i]; fl[name]=ritFlux(Sp,sp.T,sp.K,name); r=ritPeaks(fl[name]); pk[name]=r.peaks; p95s[name]=r.p95; }
-  ritSeparate(pk,Sp,sp.T,sp.K);
+  ritSeparate(pk,Sp,sp.T,sp.K); ritCleanup(pk);
   if(h) await h(.75);
   var fps=RIT_SR/RIT_HOP, env=ritEnvelope(fl,p95s,sp.T), tempo=ritTempo(env.sm,fps);
-  var total=pk.kick.length+pk.snare.length+pk.hat.length;
+  var total=pk.kick.length+pk.snare.length+pk.hat.length, bpm0=60*fps/tempo.T0;
+  if(tempo.T0>0){ if(bpm0<64) tempo.T0/=2; else if(bpm0>180) tempo.T0*=2; }
   if(total<12||!(tempo.T0>0)) return null;
   return {fps:fps,L:sp.T,peaks:pk,o:env,T0:tempo.T0,tempoScore:tempo.score,dur:x.length/RIT_SR};
 }
