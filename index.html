@@ -865,6 +865,7 @@ body:not([data-view=home]) .tool[data-v=cifrar]{display:none!important}
         <p class="mt-2 text-sm text-muted-foreground">Envie um áudio com bateria, percussão ou palmas. O site descobre o andamento e monta a batida em uma grade, no estilo da bateria do Desafio. Você pode ouvir, corrigir qualquer quadradinho e levar para o ensaio.</p>
       </div>
       <label class="btn btn-p relative w-full sm:w-auto sm:self-start sm:px-8">Enviar um áudio<input id="file-ritmo" type="file" accept="audio/*,video/mp4,video/quicktime,video/webm,.mp3,.m4a,.wav,.ogg,.flac,.mp4,.mov,.webm" class="absolute inset-0 h-full w-full cursor-pointer opacity-0"></label>
+      <button type="button" id="b-rt-rec" class="btn btn-o w-full sm:w-auto sm:self-start sm:px-8">Gravar agora (até 40 s)</button>
       <ul class="flex flex-col gap-1.5 text-sm text-muted-foreground">
         <li>Formatos: MP3, M4A, WAV, OGG, FLAC, MP4, MOV e WebM (até 150 MB).</li>
         <li>O site analisa o trecho mais forte, de até 40 segundos.</li>
@@ -3253,9 +3254,29 @@ function analyzeRitmoFile(file){
           $('r-ritmo').scrollIntoView({behavior:'smooth',block:'start'});
         });
       });
-    },function(){ setProgress(null); setStatus('Não consegui ler esse arquivo. Nada foi descontado. Tente MP3, M4A, WAV ou OGG.',true); });
+    },function(){ setProgress(null); setStatus('Não consegui ler esse arquivo ('+(file.type||'tipo desconhecido')+', '+Math.round(file.size/1024)+' KB). Nada foi descontado. Use o botão Gravar agora ou envie MP3, M4A, WAV ou OGG.',true); });
   }).catch(function(){ setProgress(null); setStatus('Algo deu errado na análise. Nada foi descontado.',true); }).then(function(){ setBusy(false); });
 }
+var rtRec=null;
+$('b-rt-rec').addEventListener('click',function(){
+  var btn=$('b-rt-rec');
+  if(rtRec){ rtRec.stop(); return; }
+  if(!navigator.mediaDevices||!window.MediaRecorder){ setStatus('Este navegador não grava áudio aqui. Envie um arquivo.',true); return; }
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(function(st){
+    var types=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'], mt='', k, chunks=[], tm;
+    for(k=0;k<types.length;k++){ if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(types[k])){ mt=types[k]; break; } }
+    var mr=mt?new MediaRecorder(st,{mimeType:mt}):new MediaRecorder(st);
+    mr.ondataavailable=function(e){ if(e.data&&e.data.size) chunks.push(e.data); };
+    mr.onstop=function(){
+      clearTimeout(tm); st.getTracks().forEach(function(t){ t.stop(); }); rtRec=null; btn.textContent='Gravar agora (até 40 s)';
+      var type=mr.mimeType||mt||'audio/webm', ext=/mp4/.test(type)?'m4a':/ogg/.test(type)?'ogg':'webm';
+      if(!chunks.length){ setStatus('Não captei áudio. Tente de novo.',true); return; }
+      analyzeRitmoFile(new File([new Blob(chunks,{type:type})],'gravacao.'+ext,{type:type}));
+    };
+    rtRec=mr; mr.start(); btn.textContent='Parar e analisar'; setStatus('Gravando... bata palmas ou toque a batida.');
+    tm=setTimeout(function(){ if(rtRec) rtRec.stop(); },40000);
+  }).catch(function(){ setStatus('Não consegui acessar o microfone. Libere a permissão do navegador para este site.',true); });
+});
 $('file-ritmo').addEventListener('change',function(e){ var f=e.target.files&&e.target.files[0]; e.target.value=''; if(f) analyzeRitmoFile(f); });
 $('rt-grid').addEventListener('click',function(e){
   var b=e.target.closest&&e.target.closest('.rt-c'); if(!b||!RT) return;
